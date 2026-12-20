@@ -59,8 +59,6 @@ is_kde() { [[ ${DESKTOP,,} == *kde* ]]; }
 
 pkg_ver() { if have pacman; then pacman -Q "$1" 2>/dev/null || true; fi; }
 
-# /home/<user> im Repo als __HOME__ speichern, beim Aktivieren wieder einsetzen
-templatize() { grep -rIlF "$HOME" "$1" 2>/dev/null | xargs -r sed -i "s|$HOME|__HOME__|g"; }
 render()     { grep -rIlF "__HOME__" "$1" 2>/dev/null | xargs -r sed -i "s|__HOME__|$HOME|g"; }
 
 copy_tree() {  # copy_tree src dst
@@ -108,7 +106,7 @@ fetch_wallpaper() {
   info "Gespeichert: $WALL_FILE"
 }
 
-# Macht eine settings.toml portabel: keine Monitor-/Geräte-Bindungen, nichts gepinnt, festes Wallpaper
+# Entfernt auf ausdrücklichen Aufruf Monitor-/Geräte-Bindungen und Pins.
 portabilize() {
   local f="$1" tmp; tmp="$(mktemp)"
   awk '
@@ -167,17 +165,16 @@ do_export() {
   cp -a "$STATE_DIR/settings.toml" "$CONF/state/settings.toml"
   info "GUI-Einstellungen -> config/state/settings.toml"
 
-  # aktuelles Wallpaper als Wallpaper.jpg ins Repo (vor dem Portabel-Machen auslesen)
+  # aktuelles Wallpaper als Wallpaper.jpg ins Repo übernehmen
   local wp; wp="$(awk '/^[ \t]*\[wallpaper\.default\]/{f=1;next} /^[ \t]*\[/{f=0} f && /path[ \t]*=/{gsub(/^[^"]*"|"[ \t]*$/,"");print;exit}' "$CONF/state/settings.toml")"
   if [[ -f $wp && ${wp,,} =~ \.jpe?g$ ]]; then
     yesno "Aktuelles Wallpaper ($wp) als Wallpaper.jpg ins Repo kopieren?" j && { cp -a "$wp" "$REPO_DIR/Wallpaper.jpg"; info "Wallpaper -> Wallpaper.jpg"; }
   elif [[ -n $wp ]]; then
     warn "Wallpaper '$wp' ist keine .jpg oder nicht vorhanden – bitte selbst als Wallpaper.jpg ins Repo legen."
   fi
-  templatize "$CONF/state/settings.toml"
-  cp -a "$CONF/state/settings.toml" "$CONF/reference/settings.original.toml" 2>/dev/null || { mkdir -p "$CONF/reference"; cp -a "$CONF/state/settings.toml" "$CONF/reference/settings.original.toml"; }
-  portabilize "$CONF/state/settings.toml"
-  info "Portabel gemacht (ohne Monitor-Bindungen/Pins), Original: config/reference/settings.original.toml"
+  mkdir -p "$CONF/reference"
+  cp -a "$CONF/state/settings.toml" "$CONF/reference/settings.original.toml"
+  info "Persönliche Config unverändert übernommen; Snapshot: config/reference/settings.original.toml"
 
   local f n=0
   for f in "$CFG_DIR"/*.toml; do

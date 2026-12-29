@@ -21,6 +21,7 @@ The installer downloads this repository, updates the system, installs the reques
 - Noctalia and the configuration stored in this repository.
 - SilentSDDM with Catppuccin Mocha and the Sekiro GRUB theme.
 - Bibata Modern Classic cursor, size 24.
+- Masks and stops `plasma-plasmashell.service` for the current user so Plasma's desktop shell does not start at login. KWin and KDE system settings remain installed.
 - The complete Catppuccin Mocha wallpaper collection in `~/Wallpaper/catppuccin-mocha` (about 415 MB, including Git LFS assets).
 - `dark-waves.jpg` as the initial wallpaper, shared by Noctalia, SilentSDDM, and GRUB.
 - `wallpaper list`, `wallpaper set <image-name>`, and `wallpaper update` to manage and sync wallpapers across all three.
@@ -67,4 +68,6 @@ The Noctalia settings include display-related preferences from the original syst
 - CachyOS or another Arch-based KDE Plasma installation with GRUB already installed and configured.
 - Internet access and a working `sudo` account.
 - The one-line `curl` command works only after this repository is public; GitHub does not serve private repository files anonymously.
-- The installer cannot guarantee hardware-specific results without testing on the target machine. It changes system packages, SDDM, GRUB, cursor settings, and Plasma panels.
+- The installer cannot guarantee hardware-specific results without testing on the target machine. It changes system packages, SDDM, GRUB, cursor settings, and the Plasma Shell user service.
+
+To re-enable the Plasma desktop shell, run `systemctl --user unmask --now plasma-plasmashell.service` in the logged-in Plasma user session.

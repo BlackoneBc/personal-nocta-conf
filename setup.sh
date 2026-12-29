@@ -438,7 +438,6 @@ Type=Application
 Name=Noctalia
 Comment=Noctalia Shell
 Exec=noctalia
-X-KDE-autostart-after=panel
 DESK
   info "Created autostart entry: $AUTOSTART"
 }
@@ -452,34 +451,15 @@ kwin_notes() {
 NOTE
 }
 
-disable_plasma_panels() {
+disable_plasmashell() {
   if ! is_kde; then
     return 0
   fi
 
-  local applet_config="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
-  if [[ -f "$applet_config" ]]; then
-    cp -a "$applet_config" "$applet_config.bak-$TS"
-  fi
-
-  if command -v qdbus6 >/dev/null 2>&1; then
-    if ! timeout 15 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-      'for (const panel of panels()) { panel.remove(); }' >/dev/null 2>&1; then
-      warn "Could not remove Plasma panels (Plasma may not be running)."
-      return 0
-    fi
-  elif command -v qdbus >/dev/null 2>&1; then
-    if ! timeout 15 qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-      'for (const panel of panels()) { panel.remove(); }' >/dev/null 2>&1; then
-      warn "Could not remove Plasma panels (Plasma may not be running)."
-      return 0
-    fi
-  else
-    warn "qdbus is missing; Plasma panels were not removed."
-    return 0
-  fi
-
-  info "Plasma panels removed; plasmashell remains installed for KDE functionality."
+  systemctl --user mask --now plasma-plasmashell.service
+  systemctl --user is-enabled --quiet plasma-plasmashell.service &&
+    die "plasmashell is still enabled; the user service was not masked."
+  info "Masked and stopped plasma-plasmashell.service for this user. KWin and KDE settings remain installed."
 }
 
 install_wallpaper() {
@@ -745,7 +725,7 @@ do_apply() {
   [[ -d $CONF/state/plugins ]] && install_path "$CONF/state/plugins" "$STATE_DIR/plugins"
   validate_cfg "$STATE_DIR/settings.toml"
   /usr/local/bin/wallpaper update
-  disable_plasma_panels
+  disable_plasmashell
 
   if is_kde; then
     yesno "Start Noctalia automatically at Plasma login?" j && add_autostart

@@ -153,7 +153,15 @@ install_aur_helpers() {
     local build_dir
     build_dir="$(mktemp -d)"
     git clone --depth 1 https://aur.archlinux.org/paru.git "$build_dir/paru"
-    (cd "$build_dir/paru" && makepkg -si --noconfirm)
+    if pacman -Q rustup >/dev/null 2>&1; then
+      have rustup || die "The rustup package is installed, but the rustup command is unavailable."
+      if ! rustup toolchain list | grep -q '^stable-'; then
+        rustup toolchain install stable --profile minimal
+      fi
+      (cd "$build_dir/paru" && RUSTUP_TOOLCHAIN=stable makepkg -si --noconfirm)
+    else
+      (cd "$build_dir/paru" && makepkg -si --noconfirm)
+    fi
     rm -rf "$build_dir"
   fi
 
@@ -174,8 +182,15 @@ do_fresh_install() {
 
   log "Enabling multilib and installing base tools and applications"
   enable_multilib
-  sudo pacman -Syu --needed --noconfirm \
-    base-devel curl git git-lfs go kconfig python rust flatpak firefox steam sudo
+  local -a base_packages=(
+    base-devel curl git git-lfs go kconfig python flatpak firefox steam sudo
+  )
+  if pacman -Q rustup >/dev/null 2>&1; then
+    info "Detected rustup; skipping the conflicting rust package."
+  else
+    base_packages+=(rust)
+  fi
+  sudo pacman -Syu --needed --noconfirm "${base_packages[@]}"
   flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
   log "Installing paru and yay"

@@ -18,6 +18,7 @@ The installer downloads this repository, updates the system, installs the reques
 
 - System updates, `paru`, `yay`, Flatpak/Flathub, Firefox, Steam, and Discord.
 - `pacman` installs official repository packages; `paru` and `yay` are installed for AUR packages.
+- Detects an existing `rustup` installation and avoids installing the conflicting `rust` package.
 - Noctalia and the configuration stored in this repository.
 - SilentSDDM with Catppuccin Mocha and the Sekiro GRUB theme.
 - Bibata Modern Classic cursor, size 24.

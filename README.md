@@ -1,6 +1,7 @@
-# Personal Noctalia v5 Config (CachyOS + KDE Plasma / KWin)
+# CachyOS Noctalia Setup — `X7C4Q`
 
 Installiert [Noctalia v5](https://docs.noctalia.dev) und spielt meine Config ein.
+**GitHub-Suchcode:** `X7C4Q` (5 Zeichen: Buchstaben und Ziffern). In der GitHub-Suche nach `X7C4Q` suchen, um dieses Repository zu finden.
 
 ## Ein Befehl für alles
 
@@ -12,7 +13,7 @@ git clone https://github.com/BlackoneBc/personal-nocta-conf ~/personal-nocta-con
 
 Damit auch deine übrigen installierten Programme übernommen werden, auf dem bisherigen Rechner zuerst `bash setup.sh export` ausführen und die erzeugten `config/packages/`-Listen ins private Repo pushen. Ohne diese Inventarliste installiert `fresh` die oben genannten Basisprogramme.
 
-**Das Repository ist privat:** Der Klon setzt bereits eingerichteten Git-Zugriff voraus. Es gibt keinen anonymen `curl`-Weg zu privaten GitHub-Dateien. Das Wallpaper selbst liegt öffentlich und wird vom Setup ohne Login geladen.
+Dieses Repository ist öffentlich; Klonen und Setup-Skript benötigen keinen GitHub-Login. Das Setup lädt `dark-waves.jpg` ebenfalls ohne Login.
 
 Funktioniert auch aus **fish**, das Skript läuft selbst mit bash.
 

@@ -16,7 +16,7 @@ Funktioniert auch aus **fish**, das Skript läuft selbst mit bash. Es liest zuer
 | `bash setup.sh status` | nur auslesen |
 | `bash setup.sh export` | aktuelle Config ins Repo übernehmen |
 | `bash setup.sh install` | Noctalia installieren (`pacman -S noctalia`) |
-| `bash setup.sh apply` | Dark-waves laden, Config aktivieren, Wallpaper synchronisieren und Plasma-Autostart einrichten |
+| `bash setup.sh apply` | Dark-waves laden, SilentSDDM/Sekiro installieren, Config und Wallpaper anwenden |
 | `wallpaper update` | Master-Wallpaper auf Noctalia, SilentSDDM und Sekiro-GRUB übertragen |
 
 ## Mauscursor

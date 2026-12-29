@@ -426,6 +426,57 @@ WALLPAPERUPDATE
   info "Wallpaper-Befehl installiert: wallpaper update"
 }
 
+install_visual_themes() {
+  [[ $FAMILY == arch ]] || die "Automatische SilentSDDM-/GRUB-Installation ist nur für Arch-basierte Systeme vorgesehen."
+  have git || die "git wird zum Herunterladen der Themes benötigt."
+  have kwriteconfig6 || die "kwriteconfig6 fehlt; SDDM-Konfiguration kann nicht sicher gesetzt werden."
+  [[ -f /etc/default/grub ]] || die "/etc/default/grub fehlt; GRUB-Theme wird nicht installiert."
+  have grub-mkconfig || die "grub-mkconfig fehlt; GRUB-Theme kann nicht aktiviert werden."
+
+  local tmp sddm_dir grub_dir sddm_conf
+  tmp="$(mktemp -d)"
+  sddm_dir="/usr/share/sddm/themes/silent"
+  grub_dir="/usr/share/grub/themes/Sekiro"
+  sddm_conf="/etc/sddm.conf"
+
+  sudo pacman -S --needed sddm qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg qt6-imageformats grub
+  git clone --depth 1 https://github.com/uiriansan/SilentSDDM.git "$tmp/SilentSDDM"
+  git clone --depth 1 https://github.com/BlackoneBc/sekiro_grub_theme.git "$tmp/sekiro_grub_theme"
+
+  if [[ -d $sddm_dir ]]; then
+    sudo cp -a "$sddm_dir" "$sddm_dir.bak-$TS"
+  fi
+  sudo install -d "$sddm_dir"
+  tar -C "$tmp/SilentSDDM" --exclude=.git -cf - . | sudo tar -C "$sddm_dir" -xf -
+  sudo install -m 0644 "$tmp/SilentSDDM/configs/catppuccin-mocha.conf" "$sddm_dir/theme.conf"
+  sudo install -d /usr/share/fonts/silent-sddm
+  sudo cp -a "$tmp/SilentSDDM/fonts/redhat" "$tmp/SilentSDDM/fonts/redhat-vf" /usr/share/fonts/silent-sddm/
+
+  if [[ -f $sddm_conf ]]; then
+    sudo cp -a "$sddm_conf" "$sddm_conf.bak-$TS"
+  fi
+  sudo kwriteconfig6 --file "$sddm_conf" --group General --key InputMethod qtvirtualkeyboard
+  sudo kwriteconfig6 --file "$sddm_conf" --group General --key GreeterEnvironment \
+    "QML2_IMPORT_PATH=$sddm_dir/components/,QT_IM_MODULE=qtvirtualkeyboard"
+  sudo kwriteconfig6 --file "$sddm_conf" --group Theme --key Current silent
+
+  if [[ -d $grub_dir ]]; then
+    sudo mv "$grub_dir" "$grub_dir.bak-$TS"
+  fi
+  sudo install -d "$grub_dir"
+  sudo cp -a "$tmp/sekiro_grub_theme/Sekiro/." "$grub_dir/"
+  sudo cp -a /etc/default/grub "/etc/default/grub.bak-$TS"
+  sudo sed -i \
+    -e '/^GRUB_THEME=/d' \
+    -e '/^GRUB_TERMINAL_OUTPUT=/d' \
+    /etc/default/grub
+  printf 'GRUB_THEME="%s/theme.txt"\nGRUB_TERMINAL_OUTPUT="gfxterm"\n' "$grub_dir" |
+    sudo tee -a /etc/default/grub >/dev/null
+
+  rm -rf "$tmp"
+  info "SilentSDDM (Catppuccin Mocha) und Sekiro-GRUB installiert"
+}
+
 do_apply() {
   detect_system; local ref="$CONF/state/settings.toml"
   [[ -f $ref ]] || die "config/state/settings.toml fehlt im Repo."
@@ -440,6 +491,9 @@ do_apply() {
 
   log "Mauscursor"
   apply_bibata_cursor
+
+  log "Greeter- und GRUB-Themes"
+  install_visual_themes
 
   log "Aktiviere Config"
   install_path "$ref" "$STATE_DIR/settings.toml"

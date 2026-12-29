@@ -17,11 +17,13 @@ The installer downloads this repository, updates the system, installs the reques
 ## What it installs
 
 - System updates, `paru`, `yay`, Flatpak/Flathub, Firefox, Steam, and Discord.
+- `pacman` installs official repository packages; `paru` and `yay` are installed for AUR packages.
 - Noctalia and the configuration stored in this repository.
 - SilentSDDM with Catppuccin Mocha and the Sekiro GRUB theme.
 - Bibata Modern Classic cursor, size 24.
-- `dark-waves.jpg` as `~/Wallpaper/wallpaper.jpg`, used by Noctalia, SilentSDDM, and GRUB.
-- A `wallpaper update` command to sync a replacement image to those themes.
+- The complete Catppuccin Mocha wallpaper collection in `~/Wallpaper/catppuccin-mocha` (about 415 MB, including Git LFS assets).
+- `dark-waves.jpg` as the initial wallpaper, shared by Noctalia, SilentSDDM, and GRUB.
+- `wallpaper list`, `wallpaper set <image-name>`, and `wallpaper update` to manage and sync wallpapers across all three.
 
 The automatic package restore also installs packages listed in `config/packages/`, when those manifests have been exported from the existing system and committed here. No package inventory was available when this setup was prepared, so it cannot reproduce every program from the existing machine until those lists are added.
 
@@ -34,7 +36,17 @@ Run these from the repository directory:
 | `bash setup.sh fresh` | Full unattended first-time setup |
 | `bash setup.sh export` | Export Noctalia settings and native/AUR/Flatpak package lists |
 | `bash setup.sh status` | Show system and configuration status |
-| `wallpaper update` | Sync `~/Wallpaper/wallpaper.jpg` to Noctalia, SilentSDDM, and GRUB |
+| `wallpaper list [search]` | List wallpapers in the cloned Catppuccin collection |
+| `wallpaper set <image-name>` | Set a collection image in Noctalia, SilentSDDM, and GRUB |
+| `wallpaper update` | Reapply the active wallpaper to Noctalia, SilentSDDM, and GRUB |
+
+Examples:
+
+```bash
+wallpaper list
+wallpaper set dark-waves.jpg
+wallpaper set mountain
+```
 
 ## Package manifests
 

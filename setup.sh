@@ -175,7 +175,7 @@ do_fresh_install() {
   log "Enabling multilib and installing base tools and applications"
   enable_multilib
   sudo pacman -Syu --needed --noconfirm \
-    base-devel curl git go kconfig python rust flatpak firefox steam sudo
+    base-devel curl git git-lfs go kconfig python rust flatpak firefox steam sudo
   flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
   log "Installing paru and yay"
@@ -217,6 +217,7 @@ install_path() {  # install_path src dst  (Backup + Kopie + Pfade einsetzen)
 
 WALL_DIR="$HOME/Wallpaper"
 WALL_FILE="$WALL_DIR/wallpaper.jpg"
+WALLPAPER_LIBRARY="$WALL_DIR/catppuccin-mocha"
 WALLPAPER_URL="https://raw.githubusercontent.com/BlackoneBc/walls-catppuccin-mocha/master/dark-waves.jpg"
 
 # Build a raw URL from the git remote (override with NOCTALIA_RAW_BASE).
@@ -232,17 +233,60 @@ raw_url() {
   echo "https://raw.githubusercontent.com/$slug/$branch/$1"
 }
 
-# Download dark-waves from the wallpaper repository to ~/Wallpaper/wallpaper.jpg.
+clone_wallpaper_library() {
+  mkdir -p "$WALL_DIR"
+  if ! have git-lfs; then
+    sudo pacman -S --needed --noconfirm git-lfs
+  fi
+
+  if [[ -d "$WALLPAPER_LIBRARY/.git" ]]; then
+    git -C "$WALLPAPER_LIBRARY" lfs install --local &&
+      git -C "$WALLPAPER_LIBRARY" lfs pull ||
+      die "Could not download the wallpaper library's Git LFS files."
+    info "Wallpaper library ready: $WALLPAPER_LIBRARY"
+    return 0
+  fi
+  [[ ! -e "$WALLPAPER_LIBRARY" ]] ||
+    die "Wallpaper library path exists but is not a git checkout: $WALLPAPER_LIBRARY"
+
+  local tmp
+  tmp="$(mktemp -d)"
+  if ! git clone --depth 1 https://github.com/BlackoneBc/walls-catppuccin-mocha.git "$tmp/catppuccin-mocha"; then
+    rm -rf -- "$tmp"
+    die "Could not clone the Catppuccin wallpaper library."
+  fi
+  if ! git -C "$tmp/catppuccin-mocha" lfs install --local ||
+    ! git -C "$tmp/catppuccin-mocha" lfs pull; then
+    rm -rf -- "$tmp"
+    die "Could not download the wallpaper library's Git LFS files."
+  fi
+  mv "$tmp/catppuccin-mocha" "$WALLPAPER_LIBRARY"
+  rmdir "$tmp"
+  info "Wallpaper library cloned to: $WALLPAPER_LIBRARY"
+}
+
+# Download dark-waves to ~/Wallpaper/wallpaper.jpg on a fresh setup.
 fetch_wallpaper() {
   mkdir -p "$WALL_DIR"
+  if [[ -s "$WALL_DIR/.current-wallpaper" ]]; then
+    local selected_ext
+    read -r selected_ext < "$WALL_DIR/.current-wallpaper"
+    [[ -f "$WALL_DIR/wallpaper.$selected_ext" ]] ||
+      die "The selected wallpaper is missing: $WALL_DIR/wallpaper.$selected_ext"
+    info "Keeping selected wallpaper: $WALL_DIR/wallpaper.$selected_ext"
+    return 0
+  fi
+  [[ -f $WALL_FILE ]] && { info "Keeping existing wallpaper: $WALL_FILE"; return 0; }
+  if [[ -f "$WALLPAPER_LIBRARY/dark-waves.jpg" ]]; then
+    install -m 0644 "$WALLPAPER_LIBRARY/dark-waves.jpg" "$WALL_FILE"
+    info "Saved wallpaper: $WALL_FILE"
+    return 0
+  fi
   have curl || die "curl is required to download the wallpaper."
   local tmp; tmp="$(mktemp "$WALL_DIR/.wallpaper.jpg.XXXXXX")"
   if ! curl -fsSL --retry 3 "$WALLPAPER_URL" -o "$tmp" || [[ ! -s $tmp ]]; then
     rm -f "$tmp"
     die "Could not download the wallpaper: $WALLPAPER_URL"
-  fi
-  if [[ -f $WALL_FILE ]] && ! cmp -s "$tmp" "$WALL_FILE"; then
-    cp -a "$WALL_FILE" "$WALL_FILE.bak-$TS"
   fi
   install -m 0644 "$tmp" "$WALL_FILE"
   rm -f "$tmp"
@@ -445,24 +489,30 @@ install_wallpaper() {
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "${1:-update}" in
-  update) ;;
-  *) printf 'Usage: wallpaper update\n' >&2; exit 2 ;;
-esac
-
-master="$HOME/Wallpaper/wallpaper.jpg"
+wallpaper_dir="$HOME/Wallpaper"
+library="$wallpaper_dir/catppuccin-mocha"
+current_ext_file="$wallpaper_dir/.current-wallpaper"
 noctalia_state="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
 grub_theme="/usr/share/grub/themes/Sekiro"
 sddm_theme="/usr/share/sddm/themes/silent"
 
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
-[[ -f "$master" ]] || die "Master image not found: $master"
+active_ext=jpg
+if [[ -s "$current_ext_file" ]]; then
+  read -r active_ext < "$current_ext_file"
+fi
+case "$active_ext" in
+  jpg|png) ;;
+  *) die "Invalid active wallpaper format in $current_ext_file" ;;
+esac
+active_image="$wallpaper_dir/wallpaper.$active_ext"
 
-mkdir -p "$HOME/Wallpaper"
+sync_wallpaper() {
+  [[ -f "$active_image" ]] || die "Active wallpaper not found: $active_image"
 
-if [[ -f "$noctalia_state" ]]; then
-  python3 - "$noctalia_state" "$HOME/Wallpaper" "$master" <<'PY'
+  if [[ -f "$noctalia_state" ]]; then
+    python3 - "$noctalia_state" "$wallpaper_dir" "$active_image" <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -487,7 +537,6 @@ for line in config.read_text().splitlines():
         and (
             section in ("[wallpaper.default]", "[wallpaper.last]")
             or section.startswith("[wallpaper.monitors.")
-            or section == "[[wallpaper.favorite]]"
         )
     ):
         line = f'{key.group(1)}path = "{wallpaper_file}"'
@@ -495,52 +544,122 @@ for line in config.read_text().splitlines():
 
 config.write_text("\n".join(output) + "\n")
 PY
-  echo "Updated Noctalia wallpaper."
-fi
-
-if [[ -d "$sddm_theme" ]]; then
-  sudo mkdir -p "$sddm_theme/backgrounds"
-  sudo install -m 0644 "$master" "$sddm_theme/backgrounds/wallpaper.jpg"
-
-  theme_conf="$sddm_theme/theme.conf"
-  if [[ -f "$theme_conf" ]]; then
-    sudo cp -f "$theme_conf" "$theme_conf.bak-$(date +%Y%m%d-%H%M%S)"
-    sudo sed -i \
-      -e 's/^background[[:space:]]*=.*/background = wallpaper.jpg/' \
-      -e 's/^use-background-color[[:space:]]*=.*/use-background-color = false/' \
-      "$theme_conf"
-  fi
-  echo "Updated SilentSDDM wallpaper."
-fi
-
-if [[ -d "$grub_theme" ]]; then
-  sudo install -m 0644 "$master" "$grub_theme/wallpaper.jpg"
-  if [[ -f "$grub_theme/theme.txt" ]]; then
-    sudo sed -i 's#^desktop-image:.*#desktop-image: "wallpaper.jpg"#' "$grub_theme/theme.txt"
+    echo "Updated Noctalia wallpaper."
   fi
 
-  if command -v update-grub >/dev/null 2>&1; then
-    sudo update-grub
-  elif command -v grub-mkconfig >/dev/null 2>&1; then
-    if [[ -d /sys/firmware/efi ]]; then
+  if [[ -d "$sddm_theme" ]]; then
+    sudo mkdir -p "$sddm_theme/backgrounds"
+    for ext in jpg png; do
+      [[ $ext == "$active_ext" ]] || sudo rm -f "$sddm_theme/backgrounds/wallpaper.$ext"
+    done
+    sudo install -m 0644 "$active_image" "$sddm_theme/backgrounds/wallpaper.$active_ext"
+
+    theme_conf="$sddm_theme/theme.conf"
+    if [[ -f "$theme_conf" ]]; then
+      sudo sed -i \
+        -e "s/^background[[:space:]]*=.*/background = wallpaper.$active_ext/" \
+        -e 's/^use-background-color[[:space:]]*=.*/use-background-color = false/' \
+        "$theme_conf"
+    fi
+    echo "Updated SilentSDDM wallpaper."
+  fi
+
+  if [[ -d "$grub_theme" ]]; then
+    for ext in jpg png; do
+      [[ $ext == "$active_ext" ]] || sudo rm -f "$grub_theme/wallpaper.$ext"
+    done
+    sudo install -m 0644 "$active_image" "$grub_theme/wallpaper.$active_ext"
+    if [[ -f "$grub_theme/theme.txt" ]]; then
+      sudo sed -i "s#^desktop-image:.*#desktop-image: \"wallpaper.$active_ext\"#" "$grub_theme/theme.txt"
+    fi
+
+    if command -v update-grub >/dev/null 2>&1; then
+      sudo update-grub
+    elif command -v grub-mkconfig >/dev/null 2>&1; then
       cfg="/boot/grub/grub.cfg"
-      sudo mkdir -p "$(dirname "$cfg")"
       sudo grub-mkconfig -o "$cfg"
     else
-      sudo grub-mkconfig -o /boot/grub/grub.cfg
+      die "Could not regenerate GRUB configuration: grub-mkconfig/update-grub is missing."
     fi
-  else
-    die "Could not regenerate GRUB configuration: grub-mkconfig/update-grub is missing."
+    echo "Updated Sekiro GRUB wallpaper."
   fi
-  echo "Updated Sekiro GRUB wallpaper."
-fi
 
-echo "Wallpaper update complete: $master"
+  echo "Wallpaper update complete: $active_image"
+}
+
+list_wallpapers() {
+  [[ -d "$library" ]] || die "Wallpaper library not found: $library"
+  if (($#)); then
+    find "$library" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -printf '%f\n' |
+      sort -fu | grep -iF -- "$1" || true
+  else
+    find "$library" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -printf '%f\n' |
+      sort -fu
+  fi
+}
+
+set_wallpaper() {
+  local selection="${1:-}" pattern ext target_ext
+  [[ -n $selection ]] || die "Usage: wallpaper set <image-name>"
+  [[ $selection =~ ^[[:alnum:]_.\ -]+$ ]] || die "Use an image filename without directories or shell patterns."
+  [[ -d "$library" ]] || die "Wallpaper library not found: $library"
+
+  case "${selection,,}" in
+    *.jpg|*.jpeg|*.png) pattern="$selection" ;;
+    *) pattern="${selection}.jpg" ;;
+  esac
+  local -a matches=()
+  if [[ ${selection,,} == *.jpg || ${selection,,} == *.jpeg || ${selection,,} == *.png ]]; then
+    mapfile -d '' -t matches < <(find "$library" -type f -iname "$pattern" -print0)
+  else
+    mapfile -d '' -t matches < <(
+      find "$library" -type f \( \
+        -iname "${selection}.jpg" -o -iname "${selection}.jpeg" -o -iname "${selection}.png" \
+      \) -print0
+    )
+  fi
+  ((${#matches[@]} > 0)) || die "No matching JPG/PNG wallpaper found: $selection"
+  if ((${#matches[@]} > 1)); then
+    printf 'More than one wallpaper matches "%s":\n' "$selection" >&2
+    printf '  %s\n' "${matches[@]##*/}" >&2
+    die "Use the complete image filename."
+  fi
+
+  ext="${matches[0]##*.}"
+  case "${ext,,}" in
+    jpg|jpeg) target_ext=jpg ;;
+    png) target_ext=png ;;
+    *) die "Unsupported image format: $ext" ;;
+  esac
+  install -m 0644 "${matches[0]}" "$wallpaper_dir/wallpaper.$target_ext"
+  for ext in jpg png; do
+    [[ $ext == "$target_ext" ]] || rm -f "$wallpaper_dir/wallpaper.$ext"
+  done
+  printf '%s\n' "$target_ext" > "$current_ext_file.tmp"
+  mv "$current_ext_file.tmp" "$current_ext_file"
+  active_ext="$target_ext"
+  active_image="$wallpaper_dir/wallpaper.$active_ext"
+  sync_wallpaper
+}
+
+case "${1:-update}" in
+  update)
+    (($# <= 1)) || die "Usage: wallpaper update"
+    sync_wallpaper ;;
+  list)
+    (($# <= 2)) || die "Usage: wallpaper list [search]"
+    list_wallpapers "${2:-}" ;;
+  set)
+    (($# == 2)) || die "Usage: wallpaper set <image-name>"
+    set_wallpaper "$2" ;;
+  *)
+    die "Usage: wallpaper {update|list [search]|set <image-name>}" ;;
+esac
 WALLPAPERUPDATE
 
   sudo install -m 0755 "$tmp" /usr/local/bin/wallpaper
   rm -f "$tmp"
-  info "Installed command: wallpaper update"
+  info "Installed commands: wallpaper list, wallpaper set <image-name>, wallpaper update"
 }
 
 install_visual_themes() {
@@ -606,6 +725,7 @@ do_apply() {
   fi
 
   log "Wallpaper"
+  clone_wallpaper_library
   fetch_wallpaper
   install_wallpaper
 

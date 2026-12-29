@@ -1,7 +1,7 @@
 # CachyOS Noctalia Setup — `X7C4Q`
 
 Installiert [Noctalia v5](https://docs.noctalia.dev) und spielt meine Config ein.
-**GitHub-Suchcode:** `X7C4Q` (5 Zeichen: Buchstaben und Ziffern). In der GitHub-Suche nach `X7C4Q` suchen, um dieses Repository zu finden.
+**GitHub-Suchcode:** `X7C4Q` (5 Zeichen: Buchstaben und Ziffern). Sobald das Repository öffentlich ist, in der GitHub-Suche nach `X7C4Q` suchen, um dieses Repository zu finden.
 
 ## Ein Befehl für alles
 
@@ -13,7 +13,7 @@ git clone https://github.com/BlackoneBc/personal-nocta-conf ~/personal-nocta-con
 
 Damit auch deine übrigen installierten Programme übernommen werden, auf dem bisherigen Rechner zuerst `bash setup.sh export` ausführen und die erzeugten `config/packages/`-Listen ins Repository pushen. Ohne diese Inventarliste installiert `fresh` die oben genannten Basisprogramme.
 
-Dieses Repository ist öffentlich; Klonen und Setup-Skript benötigen keinen GitHub-Login. Das Setup lädt `dark-waves.jpg` ebenfalls ohne Login.
+Für anonyme Suche und Klonen muss die Repository-Sichtbarkeit auf GitHub auf „Public“ stehen. Das Setup lädt `dark-waves.jpg` bereits ohne Login.
 
 Funktioniert auch aus **fish**, das Skript läuft selbst mit bash.
 

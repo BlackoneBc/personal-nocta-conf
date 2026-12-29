@@ -101,6 +101,7 @@ install_path() {  # install_path src dst  (Backup + Kopie + Pfade einsetzen)
 
 WALL_DIR="$HOME/Wallpaper"
 WALL_FILE="$WALL_DIR/wallpaper.jpg"
+WALLPAPER_URL="https://raw.githubusercontent.com/BlackoneBc/walls-catppuccin-mocha/master/dark-waves.jpg"
 
 # Roh-URL einer Repo-Datei (aus dem git-Remote abgeleitet, überschreibbar mit NOCTALIA_RAW_BASE)
 raw_url() {
@@ -115,21 +116,20 @@ raw_url() {
   echo "https://raw.githubusercontent.com/$slug/$branch/$1"
 }
 
-# Wallpaper.jpg aus dem Repo nach ~/Wallpaper/Wallpaper.jpg laden
+# Dark-waves aus dem Wallpaper-Repo nach ~/Wallpaper/wallpaper.jpg laden
 fetch_wallpaper() {
   mkdir -p "$WALL_DIR"
-  if [[ -f $WALL_FILE ]]; then
-    yesno "$WALL_FILE existiert schon. Neu herunterladen/überschreiben?" n || return 0
+  have curl || die "curl wird zum Herunterladen des Wallpapers benötigt."
+  local tmp; tmp="$(mktemp "$WALL_DIR/.wallpaper.jpg.XXXXXX")"
+  if ! curl -fsSL --retry 3 "$WALLPAPER_URL" -o "$tmp" || [[ ! -s $tmp ]]; then
+    rm -f "$tmp"
+    die "Wallpaper konnte nicht geladen werden: $WALLPAPER_URL"
   fi
-  local url tmp; url="$(raw_url Wallpaper.jpg)"; tmp="$WALL_FILE.part"
-  if [[ -n $url ]] && have curl && curl -fsSL "$url" -o "$tmp" && [[ -s $tmp ]]; then
-    mv "$tmp" "$WALL_FILE"; info "Wallpaper heruntergeladen: $url"
-  elif [[ -f $REPO_DIR/Wallpaper.jpg ]]; then
-    rm -f "$tmp"; cp -a "$REPO_DIR/Wallpaper.jpg" "$WALL_FILE"; info "Download nicht möglich – Wallpaper aus dem lokalen Repo kopiert."
-  else
-    rm -f "$tmp"; warn "Kein Wallpaper.jpg im Repo gefunden. Lege es in die Repo-Wurzel (neben setup.sh) und pushe es."
-    return 0
+  if [[ -f $WALL_FILE ]] && ! cmp -s "$tmp" "$WALL_FILE"; then
+    cp -a "$WALL_FILE" "$WALL_FILE.bak-$TS"
   fi
+  install -m 0644 "$tmp" "$WALL_FILE"
+  rm -f "$tmp"
   info "Gespeichert: $WALL_FILE"
 }
 
@@ -291,6 +291,36 @@ kwin_notes() {
 NOTE
 }
 
+disable_plasma_panels() {
+  if ! is_kde; then
+    return 0
+  fi
+
+  local applet_config="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+  if [[ -f "$applet_config" ]]; then
+    cp -a "$applet_config" "$applet_config.bak-$TS"
+  fi
+
+  if command -v qdbus6 >/dev/null 2>&1; then
+    if ! timeout 15 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+      'for (const panel of panels()) { panel.remove(); }' >/dev/null 2>&1; then
+      warn "Plasma-Panels konnten nicht entfernt werden (Plasma läuft vermutlich nicht)."
+      return 0
+    fi
+  elif command -v qdbus >/dev/null 2>&1; then
+    if ! timeout 15 qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+      'for (const panel of panels()) { panel.remove(); }' >/dev/null 2>&1; then
+      warn "Plasma-Panels konnten nicht entfernt werden (Plasma läuft vermutlich nicht)."
+      return 0
+    fi
+  else
+    warn "qdbus fehlt; Plasma-Panels wurden nicht entfernt."
+    return 0
+  fi
+
+  info "Plasma-Panels entfernt; plasmashell bleibt für KDE-Funktionen installiert"
+}
+
 install_wallpaper() {
   local tmp
   tmp="$(mktemp)"
@@ -315,10 +345,39 @@ die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
 mkdir -p "$HOME/Wallpaper"
 
 if [[ -f "$noctalia_state" ]]; then
-  sed -i \
-    -e 's#^directory = ".*"$#directory = "'"$master"'#' \
-    -e 's#^[[:space:]]*path = ".*"$#    path = "'"$master"'"#' \
-    "$noctalia_state"
+  python3 - "$noctalia_state" "$HOME/Wallpaper" "$master" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+config = Path(sys.argv[1])
+wallpaper_dir = sys.argv[2]
+wallpaper_file = sys.argv[3]
+section = ""
+output = []
+
+for line in config.read_text().splitlines():
+    header = re.match(r"^\s*(\[{1,2}.*\]{1,2})\s*$", line)
+    if header:
+        section = header.group(1).strip()
+
+    key = re.match(r"^(\s*)([\w-]+)\s*=\s*.*$", line)
+    if key and section == "[wallpaper]" and key.group(2) == "directory":
+        line = f'{key.group(1)}directory = "{wallpaper_dir}"'
+    elif (
+        key
+        and key.group(2) == "path"
+        and (
+            section in ("[wallpaper.default]", "[wallpaper.last]")
+            or section.startswith("[wallpaper.monitors.")
+            or section == "[[wallpaper.favorite]]"
+        )
+    ):
+        line = f'{key.group(1)}path = "{wallpaper_file}"'
+    output.append(line)
+
+config.write_text("\n".join(output) + "\n")
+PY
   echo "Aktualisiert: Noctalia"
 fi
 
@@ -387,6 +446,8 @@ do_apply() {
   local f; for f in "$CONF"/user/*.toml; do [[ -f $f ]] && install_path "$f" "$CFG_DIR/$(basename "$f")"; done
   [[ -d $CONF/state/plugins ]] && install_path "$CONF/state/plugins" "$STATE_DIR/plugins"
   validate_cfg "$STATE_DIR/settings.toml"
+  /usr/local/bin/wallpaper update
+  disable_plasma_panels
 
   if is_kde; then
     yesno "Noctalia automatisch beim Plasma-Login starten?" j && add_autostart

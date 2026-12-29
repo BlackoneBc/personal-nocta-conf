@@ -5,18 +5,25 @@ Installiert [Noctalia v5](https://docs.noctalia.dev) und spielt meine Config ein
 ## Ein Befehl für alles
 
 ```bash
-git clone https://github.com/BlackoneBc/personal-nocta-conf ~/personal-nocta-conf && bash ~/personal-nocta-conf/setup.sh
+git clone https://github.com/BlackoneBc/personal-nocta-conf ~/personal-nocta-conf && bash ~/personal-nocta-conf/setup.sh fresh
 ```
 
-Funktioniert auch aus **fish**, das Skript läuft selbst mit bash. Es liest zuerst das System aus (Distro, Desktop, Pakete, vorhandene Config, Monitore) und fragt dann, was passieren soll.
+`fresh` aktualisiert das System, installiert `paru`, `yay`, Flatpak/Flathub, Firefox, Steam und Discord, stellt exportierte Paketlisten wieder her und wendet Noctalia, SilentSDDM, Sekiro-GRUB sowie Dark-waves an. Das Skript muss als normaler Benutzer gestartet werden und fragt sudo bei Bedarf ab.
+
+Damit auch deine übrigen installierten Programme übernommen werden, auf dem bisherigen Rechner zuerst `bash setup.sh export` ausführen und die erzeugten `config/packages/`-Listen ins private Repo pushen. Ohne diese Inventarliste installiert `fresh` die oben genannten Basisprogramme.
+
+**Das Repository ist privat:** Der Klon setzt bereits eingerichteten Git-Zugriff voraus. Es gibt keinen anonymen `curl`-Weg zu privaten GitHub-Dateien. Das Wallpaper selbst liegt öffentlich und wird vom Setup ohne Login geladen.
+
+Funktioniert auch aus **fish**, das Skript läuft selbst mit bash.
 
 | Befehl | Wirkung |
 |---|---|
 | `bash setup.sh` | Menü |
 | `bash setup.sh status` | nur auslesen |
-| `bash setup.sh export` | aktuelle Config ins Repo übernehmen |
+| `bash setup.sh export` | aktuelle Config sowie native/AUR-/Flatpak-Paketlisten ins Repo übernehmen |
 | `bash setup.sh install` | Noctalia installieren (`pacman -S noctalia`) |
 | `bash setup.sh apply` | Dark-waves laden, SilentSDDM/Sekiro installieren, Config und Wallpaper anwenden |
+| `bash setup.sh fresh` | vollständige Ersteinrichtung ohne interaktives Menü |
 | `wallpaper update` | Master-Wallpaper auf Noctalia, SilentSDDM und Sekiro-GRUB übertragen |
 
 ## Mauscursor
@@ -30,6 +37,9 @@ Funktioniert auch aus **fish**, das Skript läuft selbst mit bash. Es liest zuer
 ```
 setup.sh
 ~/Wallpaper/wallpaper.jpg   <- wird automatisch aus walls-catppuccin-mocha/dark-waves.jpg geladen
+config/packages/pacman-native.txt <- explizite Native-Pakete vom Export
+config/packages/aur.txt           <- explizite AUR-/Fremdpakete vom Export
+config/packages/flatpak.txt       <- installierte Flatpak-Apps vom Export
 config/state/settings.toml   -> ~/.local/state/noctalia/settings.toml  (persönliche GUI-Einstellungen)
 config/state/plugins/        -> ~/.local/state/noctalia/plugins/       (optional, vom Export)
 config/user/*.toml           -> ~/.config/noctalia/*.toml              (handgeschrieben, optional)

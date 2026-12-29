@@ -8,7 +8,8 @@
 #            bash setup.sh status     nur System/Config auslesen
 #            bash setup.sh export     aktuelle Config ins Repo übernehmen
 #            bash setup.sh install    nur Noctalia installieren
-#            bash setup.sh apply      Wallpaper laden, Config aktivieren, Autostart
+#            bash setup.sh apply      Config/Themes anwenden
+#            bash setup.sh fresh      System aktualisieren + komplette Ersteinrichtung
 #  (läuft auch aus fish, das Skript startet selbst mit bash)
 # =============================================================================
 set -euo pipefail
@@ -23,6 +24,7 @@ AUTOSTART="$XDG_CONFIG/autostart/noctalia.desktop"
 META="$CONF/meta.env"
 TS="$(date +%Y%m%d-%H%M%S)"
 DOCS_INSTALL="https://docs.noctalia.dev/noctalia/getting-started/installation/"
+AUTO_MODE=0
 
 C_G=$'\e[32m'; C_Y=$'\e[33m'; C_R=$'\e[31m'; C_B=$'\e[1m'; C_0=$'\e[0m'
 log()  { printf '%s==>%s %s\n' "$C_G" "$C_0" "$*"; }
@@ -32,6 +34,7 @@ die()  { printf '%sFehler:%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 ask() {  # ask "Frage" "default"
+  if [[ $AUTO_MODE == 1 ]]; then printf '%s' "${2:-}"; return 0; fi
   local ans=""
   read -r -p "$1${2:+ [$2]}: " ans </dev/tty || true
   printf '%s' "${ans:-${2:-}}"
@@ -59,14 +62,60 @@ is_kde() { [[ ${DESKTOP,,} == *kde* ]]; }
 
 pkg_ver() { if have pacman; then pacman -Q "$1" 2>/dev/null || true; fi; }
 
+export_package_lists() {
+  local package_dir="$CONF/packages"
+  mkdir -p "$package_dir"
+  pacman -Qqen | sort -u > "$package_dir/pacman-native.txt"
+  pacman -Qqem | sort -u > "$package_dir/aur.txt"
+  if have flatpak; then
+    flatpak list --app --columns=application | sort -u > "$package_dir/flatpak.txt"
+  else
+    : > "$package_dir/flatpak.txt"
+  fi
+  info "Paketlisten gespeichert: $package_dir"
+}
+
+restore_package_lists() {
+  local package_dir="$CONF/packages"
+  local -a native=() aur=() flatpaks=()
+
+  if [[ ! -s $package_dir/pacman-native.txt || ! -s $package_dir/aur.txt || ! -s $package_dir/flatpak.txt ]]; then
+    warn "Paketinventar fehlt oder ist unvollständig; nur die Basisprogramme werden installiert. Auf dem alten Rechner setup.sh export ausführen und die Listen pushen."
+  fi
+
+  if [[ -s $package_dir/pacman-native.txt ]]; then
+    while IFS= read -r package; do
+      [[ -n $package ]] || continue
+      if pacman -Si "$package" >/dev/null 2>&1; then
+        native+=("$package")
+      else
+        warn "Paket nicht in den synchronisierten Repositories gefunden: $package"
+      fi
+    done < "$package_dir/pacman-native.txt"
+    ((${#native[@]} == 0)) || sudo pacman -S --needed --noconfirm "${native[@]}"
+  fi
+
+  if [[ -s $package_dir/aur.txt ]]; then
+    mapfile -t aur < "$package_dir/aur.txt"
+    ((${#aur[@]} == 0)) || paru -S --needed --noconfirm "${aur[@]}"
+  fi
+
+  if [[ -s $package_dir/flatpak.txt ]]; then
+    mapfile -t flatpaks < "$package_dir/flatpak.txt"
+    ((${#flatpaks[@]} == 0)) || flatpak install --user --noninteractive flathub "${flatpaks[@]}"
+  fi
+}
+
 apply_bibata_cursor() {
   if [[ $FAMILY == arch ]]; then
     if pacman -Si bibata-cursor-theme-bin >/dev/null 2>&1; then
-      sudo pacman -S --needed bibata-cursor-theme-bin
+      sudo pacman -S --needed --noconfirm bibata-cursor-theme-bin
     elif pacman -Si bibata-cursor-theme >/dev/null 2>&1; then
-      sudo pacman -S --needed bibata-cursor-theme
+      sudo pacman -S --needed --noconfirm bibata-cursor-theme
+    elif have paru; then
+      paru -S --needed --noconfirm bibata-cursor-theme-bin
     else
-      warn "Bibata-Cursor-Paket nicht gefunden."
+      die "Bibata Cursor Theme ist weder in den Repos noch über paru verfügbar."
     fi
   fi
 
@@ -76,7 +125,7 @@ apply_bibata_cursor() {
   kwriteconfig6 --file kcminputrc --group 'KDE' --key LookAndFeelPackage ''
 
   if command -v plasma-apply-cursortheme >/dev/null 2>&1; then
-    plasma-apply-cursortheme Bibata-Modern-Classic >/dev/null 2>&1 || true
+    plasma-apply-cursortheme Bibata-Modern-Classic
   fi
 
   if [[ -d "$HOME/.icons/Bibata-Modern-Classic" ]]; then
@@ -86,7 +135,74 @@ apply_bibata_cursor() {
   info "Mauscursor gesetzt: Bibata-Modern-Classic, Größe 24"
 }
 
-render()     { grep -rIlF "__HOME__" "$1" 2>/dev/null | xargs -r sed -i "s|__HOME__|$HOME|g"; }
+enable_multilib() {
+  if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+    if grep -q '^#\[multilib\]' /etc/pacman.conf; then
+      sudo sed -i '/^#\[multilib\]/,/^#Include = \/etc\/pacman.d\/mirrorlist/s/^#//' /etc/pacman.conf
+    else
+      printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' |
+        sudo tee -a /etc/pacman.conf >/dev/null
+    fi
+  fi
+  grep -q '^\[multilib\]' /etc/pacman.conf ||
+    die "Das multilib-Repository konnte nicht aktiviert werden."
+}
+
+install_aur_helpers() {
+  if ! have paru; then
+    local build_dir
+    build_dir="$(mktemp -d)"
+    git clone --depth 1 https://aur.archlinux.org/paru.git "$build_dir/paru"
+    (cd "$build_dir/paru" && makepkg -si --noconfirm)
+    rm -rf "$build_dir"
+  fi
+
+  if ! have yay; then
+    paru -S --needed --noconfirm yay
+  fi
+}
+
+do_fresh_install() {
+  detect_system
+  [[ $FAMILY == arch ]] || die "Die automatische Ersteinrichtung ist nur für Arch-basierte Systeme vorgesehen."
+  [[ $EUID -ne 0 ]] || die "Bitte als normaler Benutzer starten; sudo wird bei Bedarf abgefragt."
+  AUTO_MODE=1
+
+  log "Aktualisiere das gesamte System"
+  sudo -v
+  sudo pacman -Syu --noconfirm
+
+  log "Aktiviere multilib und installiere Basiswerkzeuge sowie Anwendungen"
+  enable_multilib
+  sudo pacman -Syu --needed --noconfirm \
+    base-devel curl git go kconfig python rust flatpak firefox steam sudo
+  flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+  log "Installiere paru und yay"
+  install_aur_helpers
+  paru -S --needed --noconfirm discord
+
+  log "Stelle exportierte Programmlisten wieder her"
+  restore_package_lists
+
+  log "Installiere Noctalia, Themes und persönliche Konfiguration"
+  do_install
+  do_apply
+}
+
+render() {
+  local status=0
+  grep -rIlF "__HOME__" "$1" 2>/dev/null | xargs -r sed -i "s|__HOME__|$HOME|g" || status=$?
+  if ((status == 1)); then return 0; fi
+  return "$status"
+}
+
+templatize() {
+  local status=0
+  grep -rIlF -- "$HOME" "$1" 2>/dev/null | xargs -r sed -i "s|$HOME|__HOME__|g" || status=$?
+  if ((status == 1)); then return 0; fi
+  return "$status"
+}
 
 copy_tree() {  # copy_tree src dst
   rm -rf "$2"; mkdir -p "$2"; cp -a "$1"/. "$2"/
@@ -186,6 +302,7 @@ do_status() {
 # ------------------------------------------------------------------- Export --
 do_export() {
   detect_system
+  export_package_lists
   [[ -f $STATE_DIR/settings.toml ]] || die "Keine $STATE_DIR/settings.toml gefunden. Ändere etwas in den Noctalia-Einstellungen, dann existiert sie."
   log "Lese Noctalia-Config aus"
   mkdir -p "$CONF/state" "$CONF/user"
@@ -247,12 +364,12 @@ do_install() {
   case "$FAMILY" in
     arch)
       if pacman -Si noctalia >/dev/null 2>&1; then
-        sudo pacman -S --needed noctalia
+        sudo pacman -S --needed --noconfirm noctalia
       else
         local helper=""; have paru && helper=paru; have yay && helper=${helper:-yay}
         [[ -n $helper ]] || die "Paket 'noctalia' nicht in den Repos und kein AUR-Helper (yay/paru) da."
         warn "Nicht in den Repos – nehme das AUR-Paket noctalia-git (Entwicklungsstand)."
-        "$helper" -S --needed noctalia-git
+        "$helper" -S --needed --noconfirm noctalia-git
       fi ;;
     fedora)
       warn "Laut Doku: COPR lionheartp/Hyprland, Paket noctalia-git (Community-Repo)."
@@ -432,6 +549,8 @@ install_visual_themes() {
   have kwriteconfig6 || die "kwriteconfig6 fehlt; SDDM-Konfiguration kann nicht sicher gesetzt werden."
   [[ -f /etc/default/grub ]] || die "/etc/default/grub fehlt; GRUB-Theme wird nicht installiert."
   have grub-mkconfig || die "grub-mkconfig fehlt; GRUB-Theme kann nicht aktiviert werden."
+  [[ -f /boot/grub/grub.cfg ]] ||
+    die "Keine vorhandene GRUB-Konfiguration unter /boot/grub/grub.cfg. GRUB im CachyOS-Installer als Bootloader auswählen, dann erneut ausführen."
 
   local tmp sddm_dir grub_dir sddm_conf
   tmp="$(mktemp -d)"
@@ -439,7 +558,7 @@ install_visual_themes() {
   grub_dir="/usr/share/grub/themes/Sekiro"
   sddm_conf="/etc/sddm.conf"
 
-  sudo pacman -S --needed sddm qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg qt6-imageformats grub
+  sudo pacman -S --needed --noconfirm sddm qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg qt6-imageformats grub
   git clone --depth 1 https://github.com/uiriansan/SilentSDDM.git "$tmp/SilentSDDM"
   git clone --depth 1 https://github.com/BlackoneBc/sekiro_grub_theme.git "$tmp/sekiro_grub_theme"
 
@@ -459,6 +578,7 @@ install_visual_themes() {
   sudo kwriteconfig6 --file "$sddm_conf" --group General --key GreeterEnvironment \
     "QML2_IMPORT_PATH=$sddm_dir/components/,QT_IM_MODULE=qtvirtualkeyboard"
   sudo kwriteconfig6 --file "$sddm_conf" --group Theme --key Current silent
+  sudo systemctl enable sddm.service
 
   if [[ -d $grub_dir ]]; then
     sudo mv "$grub_dir" "$grub_dir.bak-$TS"
@@ -497,7 +617,11 @@ do_apply() {
 
   log "Aktiviere Config"
   install_path "$ref" "$STATE_DIR/settings.toml"
-  local f; for f in "$CONF"/user/*.toml; do [[ -f $f ]] && install_path "$f" "$CFG_DIR/$(basename "$f")"; done
+  local f
+  for f in "$CONF"/user/*.toml; do
+    [[ -f $f ]] || continue
+    install_path "$f" "$CFG_DIR/$(basename "$f")"
+  done
   [[ -d $CONF/state/plugins ]] && install_path "$CONF/state/plugins" "$STATE_DIR/plugins"
   validate_cfg "$STATE_DIR/settings.toml"
   /usr/local/bin/wallpaper update
@@ -521,6 +645,7 @@ ${C_B}Was möchtest du tun?${C_0}
   2) Noctalia installieren & Config aktivieren              (neuer Rechner)
   3) Nur Noctalia installieren
   4) Nur Config aktivieren + Autostart
+  5) Vollständige Ersteinrichtung (System, Apps, Themes, Config)
   q) Beenden
 MENU
   case "$(ask "Auswahl" 2)" in
@@ -528,6 +653,7 @@ MENU
     2) do_install; do_apply ;;
     3) do_install ;;
     4) do_apply ;;
+    5) do_fresh_install ;;
     *) exit 0 ;;
   esac
 }
@@ -537,7 +663,8 @@ case "${1:-menu}" in
   export)  do_export ;;
   install) do_install ;;
   apply)   do_apply ;;
+  fresh)   do_fresh_install ;;
   portabilize) portabilize "${2:?Datei angeben}" ;;
   menu|"") menu ;;
-  *) die "Unbekannter Befehl '$1' (status|export|install|apply)" ;;
+  *) die "Unbekannter Befehl '$1' (status|export|install|apply|fresh)" ;;
 esac

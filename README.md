@@ -20,7 +20,7 @@ The installer downloads this repository, updates the system, installs the reques
 - `pacman` installs official repository packages; `paru` and `yay` are installed for AUR packages.
 - Detects an existing `rustup` installation and avoids installing the conflicting `rust` package.
 - Noctalia and the configuration stored in this repository.
-- SilentSDDM with Catppuccin Mocha and the Sekiro GRUB theme.
+- SilentSDDM with Catppuccin Mocha and the Sekiro GRUB theme. If another display manager is enabled (such as CachyOS's Plasma Login), the installer disables it and enables SDDM; the change takes effect after reboot.
 - Bibata Modern Classic cursor, size 24.
 - Masks and stops `plasma-plasmashell.service` for the current user so Plasma's desktop shell does not start at login. KWin and KDE system settings remain installed.
 - The complete Catppuccin Mocha wallpaper collection in `~/Wallpaper/catppuccin-mocha` (about 415 MB, including Git LFS assets).

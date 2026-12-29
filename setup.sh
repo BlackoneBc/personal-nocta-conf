@@ -692,6 +692,14 @@ install_visual_themes() {
   sudo kwriteconfig6 --file "$sddm_conf" --group General --key GreeterEnvironment \
     "QML2_IMPORT_PATH=$sddm_dir/components/,QT_IM_MODULE=qtvirtualkeyboard"
   sudo kwriteconfig6 --file "$sddm_conf" --group Theme --key Current silent
+  if [[ -L /etc/systemd/system/display-manager.service ]]; then
+    local current_dm
+    current_dm="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)")"
+    if [[ $current_dm != sddm.service ]]; then
+      info "Replacing the current display manager ($current_dm) with SDDM."
+      sudo systemctl disable "$current_dm"
+    fi
+  fi
   sudo systemctl enable sddm.service
 
   if [[ -d $grub_dir ]]; then

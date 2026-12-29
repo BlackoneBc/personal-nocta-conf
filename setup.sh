@@ -73,7 +73,7 @@ install_path() {  # install_path src dst  (Backup + Kopie + Pfade einsetzen)
 }
 
 WALL_DIR="$HOME/Wallpaper"
-WALL_FILE="$WALL_DIR/Wallpaper.jpg"
+WALL_FILE="$WALL_DIR/wallpaper.jpg"
 
 # Roh-URL einer Repo-Datei (aus dem git-Remote abgeleitet, überschreibbar mit NOCTALIA_RAW_BASE)
 raw_url() {
@@ -124,7 +124,7 @@ portabilize() {
     }
     $0 ~ /^[ \t]*monitors[ \t]*=/ { next }
     cur == "[wallpaper]" && $0 ~ /^[ \t]*directory[ \t]*=/ { print "directory = \"__HOME__/Wallpaper\""; next }
-    (cur == "[wallpaper.default]" || cur == "[wallpaper.last]") && $0 ~ /^[ \t]*path[ \t]*=/ { print "    path = \"__HOME__/Wallpaper/Wallpaper.jpg\""; next }
+    (cur == "[wallpaper.default]" || cur == "[wallpaper.last]") && $0 ~ /^[ \t]*path[ \t]*=/ { print "    path = \"__HOME__/Wallpaper/wallpaper.jpg\""; next }
     { print }
   ' "$f" > "$tmp"
   cat -s "$tmp" > "$f"; rm -f "$tmp"
@@ -264,6 +264,82 @@ kwin_notes() {
 NOTE
 }
 
+install_wallpaper() {
+  local tmp
+  tmp="$(mktemp)"
+  cat > "$tmp" <<'WALLPAPERUPDATE'
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-update}" in
+  update) ;;
+  *) printf 'Verwendung: wallpaper update\n' >&2; exit 2 ;;
+esac
+
+master="$HOME/Wallpaper/wallpaper.jpg"
+noctalia_state="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
+grub_theme="/usr/share/grub/themes/Sekiro"
+sddm_theme="/usr/share/sddm/themes/silent"
+
+die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
+
+[[ -f "$master" ]] || die "Master-Datei fehlt: $master"
+
+mkdir -p "$HOME/Wallpaper"
+
+if [[ -f "$noctalia_state" ]]; then
+  sed -i \
+    -e 's#^directory = ".*"$#directory = "'"$master"'#' \
+    -e 's#^[[:space:]]*path = ".*"$#    path = "'"$master"'"#' \
+    "$noctalia_state"
+  echo "Aktualisiert: Noctalia"
+fi
+
+if [[ -d "$sddm_theme" ]]; then
+  sudo mkdir -p "$sddm_theme/backgrounds"
+  sudo install -m 0644 "$master" "$sddm_theme/backgrounds/wallpaper.jpg"
+
+  theme_conf="$sddm_theme/theme.conf"
+  if [[ -f "$theme_conf" ]]; then
+    sudo cp -f "$theme_conf" "$theme_conf.bak-$(date +%Y%m%d-%H%M%S)"
+    sudo sed -i \
+      -e 's/^background[[:space:]]*=.*/background = wallpaper.jpg/' \
+      -e 's/^use-background-color[[:space:]]*=.*/use-background-color = false/' \
+      "$theme_conf"
+  fi
+  echo "Aktualisiert: SilentSDDM"
+fi
+
+if [[ -d "$grub_theme" ]]; then
+  sudo install -m 0644 "$master" "$grub_theme/wallpaper.jpg"
+  if [[ -f "$grub_theme/theme.txt" ]]; then
+    sudo sed -i 's#^desktop-image:.*#desktop-image: "wallpaper.jpg"#' "$grub_theme/theme.txt"
+  fi
+
+  if command -v update-grub >/dev/null 2>&1; then
+    sudo update-grub
+  elif command -v grub-mkconfig >/dev/null 2>&1; then
+    if [[ -d /sys/firmware/efi ]]; then
+      cfg="/boot/grub/grub.cfg"
+      sudo mkdir -p "$(dirname "$cfg")"
+      sudo grub-mkconfig -o "$cfg"
+    else
+      sudo grub-mkconfig -o /boot/grub/grub.cfg
+    fi
+  else
+    die "GRUB konnte nicht neu erzeugt werden: grub-mkconfig/update-grub fehlt"
+  fi
+  echo "Aktualisiert: Sekiro GRUB"
+fi
+
+echo "Fertig: $master"
+WALLPAPERUPDATE
+
+  sudo install -m 0755 "$tmp" /usr/local/bin/wallpaper
+  rm -f "$tmp"
+  info "Wallpaper-Befehl installiert: wallpaper update"
+}
+
 do_apply() {
   detect_system; local ref="$CONF/state/settings.toml"
   [[ -f $ref ]] || die "config/state/settings.toml fehlt im Repo."
@@ -274,6 +350,7 @@ do_apply() {
 
   log "Wallpaper"
   fetch_wallpaper
+  install_wallpaper
 
   log "Aktiviere Config"
   install_path "$ref" "$STATE_DIR/settings.toml"

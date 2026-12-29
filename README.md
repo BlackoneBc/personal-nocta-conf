@@ -17,12 +17,13 @@ Funktioniert auch aus **fish**, das Skript läuft selbst mit bash. Es liest zuer
 | `bash setup.sh export` | aktuelle Config ins Repo übernehmen |
 | `bash setup.sh install` | Noctalia installieren (`pacman -S noctalia`) |
 | `bash setup.sh apply` | Config aktivieren + Plasma-Autostart |
+| `wallpaper update` | Master-Wallpaper auf Noctalia, SilentSDDM und Sekiro-GRUB übertragen |
 
 ## Struktur
 
 ```
 setup.sh
-Wallpaper.jpg                <- DEIN Bild hier ablegen (Repo-Wurzel); wird nach ~/Wallpaper/Wallpaper.jpg geladen
+Wallpaper.jpg                <- DEIN Bild hier ablegen (Repo-Wurzel); wird nach ~/Wallpaper/wallpaper.jpg geladen
 config/state/settings.toml   -> ~/.local/state/noctalia/settings.toml  (persönliche GUI-Einstellungen)
 config/state/plugins/        -> ~/.local/state/noctalia/plugins/       (optional, vom Export)
 config/user/*.toml           -> ~/.config/noctalia/*.toml              (handgeschrieben, optional)
@@ -32,7 +33,7 @@ config/meta.env              erkanntes System
 
 ## Wallpaper
 
-`setup.sh apply` lädt `Wallpaper.jpg` aus diesem Repo (GitHub-Raw-URL, aus dem git-Remote abgeleitet) nach `~/Wallpaper/Wallpaper.jpg`. Klappt der Download nicht, wird die Datei aus dem lokalen Klon kopiert. Die aktuelle persönliche Config verwendet jedoch direkt `/mnt/Adata240SSD/Dokumente/Wallpaper`; passe diesen Pfad an, falls sich dein Wallpaper-Ordner ändert. `setup.sh export` kann dein aktuelles Wallpaper (wenn .jpg) als `Wallpaper.jpg` ins Repo kopieren.
+`setup.sh apply` lädt `Wallpaper.jpg` aus diesem Repo (GitHub-Raw-URL, aus dem git-Remote abgeleitet) nach `~/Wallpaper/wallpaper.jpg`. Klappt der Download nicht, wird die Datei aus dem lokalen Klon kopiert. Die aktuelle persönliche Config verwendet jedoch direkt `/mnt/Adata240SSD/Dokumente/Wallpaper`; passe diesen Pfad an, falls sich dein Wallpaper-Ordner ändert. `setup.sh export` kann dein aktuelles Wallpaper (wenn .jpg) als `Wallpaper.jpg` ins Repo kopieren.
 
 ## Persönliche Einstellungen
 

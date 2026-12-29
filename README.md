@@ -11,7 +11,7 @@ git clone https://github.com/BlackoneBc/personal-nocta-conf ~/personal-nocta-con
 
 `fresh` aktualisiert das System, installiert `paru`, `yay`, Flatpak/Flathub, Firefox, Steam und Discord, stellt exportierte Paketlisten wieder her und wendet Noctalia, SilentSDDM, Sekiro-GRUB sowie Dark-waves an. Das Skript muss als normaler Benutzer gestartet werden und fragt sudo bei Bedarf ab.
 
-Damit auch deine übrigen installierten Programme übernommen werden, auf dem bisherigen Rechner zuerst `bash setup.sh export` ausführen und die erzeugten `config/packages/`-Listen ins private Repo pushen. Ohne diese Inventarliste installiert `fresh` die oben genannten Basisprogramme.
+Damit auch deine übrigen installierten Programme übernommen werden, auf dem bisherigen Rechner zuerst `bash setup.sh export` ausführen und die erzeugten `config/packages/`-Listen ins Repository pushen. Ohne diese Inventarliste installiert `fresh` die oben genannten Basisprogramme.
 
 Dieses Repository ist öffentlich; Klonen und Setup-Skript benötigen keinen GitHub-Login. Das Setup lädt `dark-waves.jpg` ebenfalls ohne Login.
 

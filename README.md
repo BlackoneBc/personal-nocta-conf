@@ -19,6 +19,12 @@ Funktioniert auch aus **fish**, das Skript läuft selbst mit bash. Es liest zuer
 | `bash setup.sh apply` | Config aktivieren + Plasma-Autostart |
 | `wallpaper update` | Master-Wallpaper auf Noctalia, SilentSDDM und Sekiro-GRUB übertragen |
 
+## Mauscursor
+
+`bash setup.sh apply` installiert Bibata Cursor Theme, setzt den Cursor
+`Bibata-Modern-Classic` auf Größe 24 und aktiviert die schwarze Variante
+über die Plasma-Einstellungen.
+
 ## Struktur
 
 ```

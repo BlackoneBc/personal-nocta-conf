@@ -59,6 +59,33 @@ is_kde() { [[ ${DESKTOP,,} == *kde* ]]; }
 
 pkg_ver() { if have pacman; then pacman -Q "$1" 2>/dev/null || true; fi; }
 
+apply_bibata_cursor() {
+  if [[ $FAMILY == arch ]]; then
+    if pacman -Si bibata-cursor-theme-bin >/dev/null 2>&1; then
+      sudo pacman -S --needed bibata-cursor-theme-bin
+    elif pacman -Si bibata-cursor-theme >/dev/null 2>&1; then
+      sudo pacman -S --needed bibata-cursor-theme
+    else
+      warn "Bibata-Cursor-Paket nicht gefunden."
+    fi
+  fi
+
+  mkdir -p "$XDG_CONFIG"
+  kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme 'Bibata-Modern-Classic'
+  kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 24
+  kwriteconfig6 --file kcminputrc --group 'KDE' --key LookAndFeelPackage ''
+
+  if command -v plasma-apply-cursortheme >/dev/null 2>&1; then
+    plasma-apply-cursortheme Bibata-Modern-Classic >/dev/null 2>&1 || true
+  fi
+
+  if [[ -d "$HOME/.icons/Bibata-Modern-Classic" ]]; then
+    ln -sfn "$HOME/.icons/Bibata-Modern-Classic" "$HOME/.icons/default"
+  fi
+
+  info "Mauscursor gesetzt: Bibata-Modern-Classic, Größe 24"
+}
+
 render()     { grep -rIlF "__HOME__" "$1" 2>/dev/null | xargs -r sed -i "s|__HOME__|$HOME|g"; }
 
 copy_tree() {  # copy_tree src dst
@@ -351,6 +378,9 @@ do_apply() {
   log "Wallpaper"
   fetch_wallpaper
   install_wallpaper
+
+  log "Mauscursor"
+  apply_bibata_cursor
 
   log "Aktiviere Config"
   install_path "$ref" "$STATE_DIR/settings.toml"

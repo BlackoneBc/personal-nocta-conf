@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Noctalia v5 Dotfiles – setup.sh   (getestet für: CachyOS/Arch + KDE Plasma/KWin)
-#  Liest dein System aus, installiert Noctalia v5, spielt deine Config ein
-#  und trägt den Autostart in Plasma ein. ENTER = Vorschlag übernehmen.
+#  Noctalia v5 setup for CachyOS/Arch + KDE Plasma/KWin.
+#  Detects the system, installs Noctalia, applies its configuration,
+#  and configures Plasma autostart.
 #
-#  Nutzung:  bash setup.sh            interaktives Menü
-#            bash setup.sh status     nur System/Config auslesen
-#            bash setup.sh export     aktuelle Config ins Repo übernehmen
-#            bash setup.sh install    nur Noctalia installieren
-#            bash setup.sh apply      Config/Themes anwenden
-#            bash setup.sh fresh      System aktualisieren + komplette Ersteinrichtung
-#  (läuft auch aus fish, das Skript startet selbst mit bash)
+#  Usage:  bash setup.sh          interactive menu
+#          bash setup.sh status   inspect system/configuration
+#          bash setup.sh export   export current config and package lists
+#          bash setup.sh install  install Noctalia
+#          bash setup.sh apply    apply configuration and themes
+#          bash setup.sh fresh    complete first-time setup
+#  This script also works from fish; it runs under Bash.
 # =============================================================================
 set -euo pipefail
 
@@ -19,7 +19,7 @@ CONF="$REPO_DIR/config"
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
 CFG_DIR="$XDG_CONFIG/noctalia"          # handgeschriebene *.toml
-STATE_DIR="$XDG_STATE/noctalia"         # GUI-Einstellungen: settings.toml
+STATE_DIR="$XDG_STATE/noctalia"         # GUI settings: settings.toml
 AUTOSTART="$XDG_CONFIG/autostart/noctalia.desktop"
 META="$CONF/meta.env"
 TS="$(date +%Y%m%d-%H%M%S)"
@@ -30,7 +30,7 @@ C_G=$'\e[32m'; C_Y=$'\e[33m'; C_R=$'\e[31m'; C_B=$'\e[1m'; C_0=$'\e[0m'
 log()  { printf '%s==>%s %s\n' "$C_G" "$C_0" "$*"; }
 info() { printf '    %s\n' "$*"; }
 warn() { printf '%s!!%s  %s\n' "$C_Y" "$C_0" "$*" >&2; }
-die()  { printf '%sFehler:%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
+die()  { printf '%sError:%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 ask() {  # ask "Frage" "default"
@@ -72,7 +72,7 @@ export_package_lists() {
   else
     : > "$package_dir/flatpak.txt"
   fi
-  info "Paketlisten gespeichert: $package_dir"
+  info "Package lists saved: $package_dir"
 }
 
 restore_package_lists() {
@@ -80,7 +80,7 @@ restore_package_lists() {
   local -a native=() aur=() flatpaks=()
 
   if [[ ! -s $package_dir/pacman-native.txt || ! -s $package_dir/aur.txt || ! -s $package_dir/flatpak.txt ]]; then
-    warn "Paketinventar fehlt oder ist unvollständig; nur die Basisprogramme werden installiert. Auf dem alten Rechner setup.sh export ausführen und die Listen pushen."
+    warn "Package inventory is missing or incomplete; only the base applications will be installed. Run setup.sh export on the existing system and commit the generated lists."
   fi
 
   if [[ -s $package_dir/pacman-native.txt ]]; then
@@ -89,7 +89,7 @@ restore_package_lists() {
       if pacman -Si "$package" >/dev/null 2>&1; then
         native+=("$package")
       else
-        warn "Paket nicht in den synchronisierten Repositories gefunden: $package"
+        warn "Package not found in the enabled repositories: $package"
       fi
     done < "$package_dir/pacman-native.txt"
     ((${#native[@]} == 0)) || sudo pacman -S --needed --noconfirm "${native[@]}"
@@ -115,7 +115,7 @@ apply_bibata_cursor() {
     elif have paru; then
       paru -S --needed --noconfirm bibata-cursor-theme-bin
     else
-      die "Bibata Cursor Theme ist weder in den Repos noch über paru verfügbar."
+      die "Bibata Cursor Theme was not found in the repositories or AUR."
     fi
   fi
 
@@ -132,7 +132,7 @@ apply_bibata_cursor() {
     ln -sfn "$HOME/.icons/Bibata-Modern-Classic" "$HOME/.icons/default"
   fi
 
-  info "Mauscursor gesetzt: Bibata-Modern-Classic, Größe 24"
+  info "Cursor configured: Bibata-Modern-Classic, size 24"
 }
 
 enable_multilib() {
@@ -145,7 +145,7 @@ enable_multilib() {
     fi
   fi
   grep -q '^\[multilib\]' /etc/pacman.conf ||
-    die "Das multilib-Repository konnte nicht aktiviert werden."
+    die "Could not enable the multilib repository."
 }
 
 install_aur_helpers() {
@@ -164,28 +164,28 @@ install_aur_helpers() {
 
 do_fresh_install() {
   detect_system
-  [[ $FAMILY == arch ]] || die "Die automatische Ersteinrichtung ist nur für Arch-basierte Systeme vorgesehen."
-  [[ $EUID -ne 0 ]] || die "Bitte als normaler Benutzer starten; sudo wird bei Bedarf abgefragt."
+  [[ $FAMILY == arch ]] || die "Automatic first-time setup is supported only on Arch-based systems."
+  [[ $EUID -ne 0 ]] || die "Run this installer as a regular user; it will request sudo when needed."
   AUTO_MODE=1
 
-  log "Aktualisiere das gesamte System"
+  log "Updating the system"
   sudo -v
   sudo pacman -Syu --noconfirm
 
-  log "Aktiviere multilib und installiere Basiswerkzeuge sowie Anwendungen"
+  log "Enabling multilib and installing base tools and applications"
   enable_multilib
   sudo pacman -Syu --needed --noconfirm \
     base-devel curl git go kconfig python rust flatpak firefox steam sudo
   flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
-  log "Installiere paru und yay"
+  log "Installing paru and yay"
   install_aur_helpers
   paru -S --needed --noconfirm discord
 
-  log "Stelle exportierte Programmlisten wieder her"
+  log "Restoring exported application lists"
   restore_package_lists
 
-  log "Installiere Noctalia, Themes und persönliche Konfiguration"
+  log "Installing Noctalia, themes, and personal configuration"
   do_install
   do_apply
 }
@@ -212,14 +212,14 @@ install_path() {  # install_path src dst  (Backup + Kopie + Pfade einsetzen)
   local src="$1" dst="$2"
   mkdir -p "$(dirname "$dst")"
   if [[ -e $dst || -L $dst ]]; then mv "$dst" "$dst.bak-$TS"; info "Backup: $dst.bak-$TS"; fi
-  cp -a "$src" "$dst"; render "$dst"; info "Aktiviert: $dst"
+  cp -a "$src" "$dst"; render "$dst"; info "Applied: $dst"
 }
 
 WALL_DIR="$HOME/Wallpaper"
 WALL_FILE="$WALL_DIR/wallpaper.jpg"
 WALLPAPER_URL="https://raw.githubusercontent.com/BlackoneBc/walls-catppuccin-mocha/master/dark-waves.jpg"
 
-# Roh-URL einer Repo-Datei (aus dem git-Remote abgeleitet, überschreibbar mit NOCTALIA_RAW_BASE)
+# Build a raw URL from the git remote (override with NOCTALIA_RAW_BASE).
 raw_url() {
   if [[ -n ${NOCTALIA_RAW_BASE:-} ]]; then echo "${NOCTALIA_RAW_BASE%/}/$1"; return 0; fi
   have git || return 0
@@ -232,24 +232,24 @@ raw_url() {
   echo "https://raw.githubusercontent.com/$slug/$branch/$1"
 }
 
-# Dark-waves aus dem Wallpaper-Repo nach ~/Wallpaper/wallpaper.jpg laden
+# Download dark-waves from the wallpaper repository to ~/Wallpaper/wallpaper.jpg.
 fetch_wallpaper() {
   mkdir -p "$WALL_DIR"
-  have curl || die "curl wird zum Herunterladen des Wallpapers benötigt."
+  have curl || die "curl is required to download the wallpaper."
   local tmp; tmp="$(mktemp "$WALL_DIR/.wallpaper.jpg.XXXXXX")"
   if ! curl -fsSL --retry 3 "$WALLPAPER_URL" -o "$tmp" || [[ ! -s $tmp ]]; then
     rm -f "$tmp"
-    die "Wallpaper konnte nicht geladen werden: $WALLPAPER_URL"
+    die "Could not download the wallpaper: $WALLPAPER_URL"
   fi
   if [[ -f $WALL_FILE ]] && ! cmp -s "$tmp" "$WALL_FILE"; then
     cp -a "$WALL_FILE" "$WALL_FILE.bak-$TS"
   fi
   install -m 0644 "$tmp" "$WALL_FILE"
   rm -f "$tmp"
-  info "Gespeichert: $WALL_FILE"
+  info "Saved wallpaper: $WALL_FILE"
 }
 
-# Entfernt auf ausdrücklichen Aufruf Monitor-/Geräte-Bindungen und Pins.
+# Remove monitor/device bindings and pinned apps when explicitly requested.
 portabilize() {
   local f="$1" tmp; tmp="$(mktemp)"
   awk '
@@ -275,26 +275,26 @@ portabilize() {
 
 validate_cfg() {
   have noctalia || return 0
-  if timeout 15 noctalia config validate "$1" >/dev/null 2>&1; then info "Validierung OK: $1"
-  else warn "Validierung meldet Probleme (oder Befehl nicht verfügbar). Selbst prüfen: noctalia config validate $1"; fi
+  if timeout 15 noctalia config validate "$1" >/dev/null 2>&1; then info "Configuration validated: $1"
+  else warn "Configuration validation reported an issue (or the command is unavailable). Check manually: noctalia config validate $1"; fi
 }
 
 # ------------------------------------------------------------------- Status --
 do_status() {
   detect_system
-  log "Systemcheck"
-  info "Distro:        $DISTRO_ID (Familie: $FAMILY)"
+  log "System status"
+  info "Distribution:  $DISTRO_ID (family: $FAMILY)"
   info "Desktop:       $DESKTOP  | Session: $SESSION"
-  info "Noctalia v5:   $(pkg_ver noctalia | grep . || echo 'nicht per pacman installiert')"
+  info "Noctalia v5:   $(pkg_ver noctalia | grep . || echo 'not installed through pacman')"
   local v4; v4="$( { pkg_ver noctalia-shell; pkg_ver noctalia-qs; } | grep . || true)"
-  [[ -n $v4 ]] && info "Noctalia v4:   $(echo $v4)  (alt, kann parallel installiert bleiben)"
-  info "Läuft gerade:  $(pgrep -x noctalia >/dev/null 2>&1 && echo ja || echo nein)"
-  info "Wallpaper:     $([[ -f $WALL_FILE ]] && echo "$WALL_FILE" || echo 'noch nicht geladen')"
-  info "Autostart:     $([[ -f $AUTOSTART ]] && echo "$AUTOSTART" || echo 'nicht eingerichtet')"
-  log "Deine aktuelle Config"
-  info "GUI-Einstellungen: $([[ -f $STATE_DIR/settings.toml ]] && echo "$STATE_DIR/settings.toml" || echo 'keine settings.toml')"
-  local f; for f in "$CFG_DIR"/*.toml; do [[ -f $f ]] && info "Handgeschrieben:   $f"; done
-  log "Config im Repo"
+  [[ -n $v4 ]] && info "Noctalia v4:   $(echo $v4) (legacy version; can remain installed)"
+  info "Running:       $(pgrep -x noctalia >/dev/null 2>&1 && echo yes || echo no)"
+  info "Wallpaper:     $([[ -f $WALL_FILE ]] && echo "$WALL_FILE" || echo 'not downloaded')"
+  info "Autostart:     $([[ -f $AUTOSTART ]] && echo "$AUTOSTART" || echo 'not configured')"
+  log "Current configuration"
+  info "GUI settings:  $([[ -f $STATE_DIR/settings.toml ]] && echo "$STATE_DIR/settings.toml" || echo 'settings.toml not found')"
+  local f; for f in "$CFG_DIR"/*.toml; do [[ -f $f ]] && info "Custom config: $f"; done
+  log "Repository configuration"
   find "$CONF" -type f ! -name .gitkeep 2>/dev/null | sed "s|$CONF/|    |" || true
   return 0
 }
@@ -303,39 +303,39 @@ do_status() {
 do_export() {
   detect_system
   export_package_lists
-  [[ -f $STATE_DIR/settings.toml ]] || die "Keine $STATE_DIR/settings.toml gefunden. Ändere etwas in den Noctalia-Einstellungen, dann existiert sie."
-  log "Lese Noctalia-Config aus"
+  [[ -f $STATE_DIR/settings.toml ]] || die "No $STATE_DIR/settings.toml found. Change a Noctalia setting first to create it."
+  log "Exporting Noctalia configuration"
   mkdir -p "$CONF/state" "$CONF/user"
   cp -a "$STATE_DIR/settings.toml" "$CONF/state/settings.toml"
-  info "GUI-Einstellungen -> config/state/settings.toml"
+  info "GUI settings -> config/state/settings.toml"
 
-  # aktuelles Wallpaper als Wallpaper.jpg ins Repo übernehmen
+  # Offer to copy the current wallpaper into the repository.
   local wp; wp="$(awk '/^[ \t]*\[wallpaper\.default\]/{f=1;next} /^[ \t]*\[/{f=0} f && /path[ \t]*=/{gsub(/^[^"]*"|"[ \t]*$/,"");print;exit}' "$CONF/state/settings.toml")"
   if [[ -f $wp && ${wp,,} =~ \.jpe?g$ ]]; then
-    yesno "Aktuelles Wallpaper ($wp) als Wallpaper.jpg ins Repo kopieren?" j && { cp -a "$wp" "$REPO_DIR/Wallpaper.jpg"; info "Wallpaper -> Wallpaper.jpg"; }
+    yesno "Copy the current wallpaper ($wp) into the repository as Wallpaper.jpg?" j && { cp -a "$wp" "$REPO_DIR/Wallpaper.jpg"; info "Wallpaper -> Wallpaper.jpg"; }
   elif [[ -n $wp ]]; then
-    warn "Wallpaper '$wp' ist keine .jpg oder nicht vorhanden – bitte selbst als Wallpaper.jpg ins Repo legen."
+    warn "Wallpaper '$wp' is not a JPEG or does not exist. Add a JPEG named Wallpaper.jpg to the repository manually."
   fi
   mkdir -p "$CONF/reference"
   cp -a "$CONF/state/settings.toml" "$CONF/reference/settings.original.toml"
-  info "Persönliche Config unverändert übernommen; Snapshot: config/reference/settings.original.toml"
+  info "Personal configuration copied unchanged; snapshot: config/reference/settings.original.toml"
 
   local f n=0
   for f in "$CFG_DIR"/*.toml; do
-    [[ -f $f ]] && { cp -a "$f" "$CONF/user/"; info "Handgeschrieben -> config/user/$(basename "$f")"; n=$((n+1)); }
+    [[ -f $f ]] && { cp -a "$f" "$CONF/user/"; info "Custom config -> config/user/$(basename "$f")"; n=$((n+1)); }
   done
-  (( n )) || info "Keine handgeschriebenen *.toml in $CFG_DIR (nur GUI-Config)."
+  (( n )) || info "No custom *.toml files found in $CFG_DIR (GUI settings only)."
 
   if [[ -d $STATE_DIR/plugins ]] && [[ -n "$(ls -A "$STATE_DIR/plugins" 2>/dev/null)" ]]; then
-    info "Plugins gefunden: $(ls "$STATE_DIR/plugins" | tr '\n' ' ')"
-    if yesno "Installierte Plugin-Dateien mit ins Repo übernehmen?" j; then
+    info "Plugins found: $(ls "$STATE_DIR/plugins" | tr '\n' ' ')"
+    if yesno "Copy the installed plugin files into the repository?" j; then
       copy_tree "$STATE_DIR/plugins" "$CONF/state/plugins"; info "Plugins -> config/state/plugins"
     fi
   fi
 
   templatize "$CONF"
   cat > "$META" <<META_EOF
-# automatisch von setup.sh erzeugt
+# Automatically generated by setup.sh
 EXPORTED_AT="$(date -Iseconds)"
 EXPORT_HOST="$(hostname)"
 DISTRO_ID="$DISTRO_ID"
@@ -344,49 +344,49 @@ DESKTOP="$DESKTOP"
 NOCTALIA_PKG="$(pkg_ver noctalia)"
 META_EOF
 
-  log "Datenschutz-Check (bevor du auf GitHub pushst!)"
+  log "Privacy check before pushing to GitHub"
   grep -rniE '^[[:space:]]*(api_?key|token|secret|password|passwd|latitude|longitude|lat|lon|city|address)[[:space:]]*=' \
     "$CONF" --include='*.toml' 2>/dev/null | head -n 15 | sed 's/^/    /' \
-    && warn "Obige Zeilen prüfen." || info "Nichts Auffälliges gefunden (Standort ist auf auto_locate gestellt, keine feste Stadt)."
+    && warn "Review the lines above." || info "No obvious sensitive values found (location is set to auto_locate)."
 
   echo
-  info "Fertig. Jetzt:  cd '$REPO_DIR' && git add -A && git commit -m 'Noctalia config' && git push"
+  info "Export complete. Review the changes, then commit and push them to GitHub."
 }
 
 # ------------------------------------------------------------------ Install --
 do_install() {
   detect_system
   if have noctalia; then
-    info "Noctalia ist schon installiert ($(pkg_ver noctalia | grep . || echo 'ohne pacman'))."
-    yesno "Trotzdem neu installieren/aktualisieren?" n || return 0
+    info "Noctalia is already installed ($(pkg_ver noctalia | grep . || echo 'not managed by pacman'))."
+    yesno "Reinstall or upgrade it anyway?" n || return 0
   fi
-  log "Installiere Noctalia v5 (Distro: $DISTRO_ID / $FAMILY)"
+  log "Installing Noctalia v5 (distribution: $DISTRO_ID / $FAMILY)"
   case "$FAMILY" in
     arch)
       if pacman -Si noctalia >/dev/null 2>&1; then
         sudo pacman -S --needed --noconfirm noctalia
       else
         local helper=""; have paru && helper=paru; have yay && helper=${helper:-yay}
-        [[ -n $helper ]] || die "Paket 'noctalia' nicht in den Repos und kein AUR-Helper (yay/paru) da."
-        warn "Nicht in den Repos – nehme das AUR-Paket noctalia-git (Entwicklungsstand)."
+        [[ -n $helper ]] || die "Package 'noctalia' is not in the repositories and no AUR helper (yay/paru) is installed."
+        warn "Package is not in the repositories; installing the development package noctalia-git from AUR."
         "$helper" -S --needed --noconfirm noctalia-git
       fi ;;
     fedora)
-      warn "Laut Doku: COPR lionheartp/Hyprland, Paket noctalia-git (Community-Repo)."
-      yesno "COPR aktivieren und installieren?" j || return 0
+      warn "Documentation suggests the lionheartp/Hyprland COPR and its noctalia-git package."
+      yesno "Enable the COPR and install Noctalia?" j || return 0
       sudo dnf copr enable lionheartp/Hyprland
       sudo dnf install noctalia-git ;;
     *)
-      warn "Für $DISTRO_ID kein automatischer Weg. Anleitung: $DOCS_INSTALL"
+      warn "No automatic installation method for $DISTRO_ID. See: $DOCS_INSTALL"
       return 0 ;;
   esac
-  [[ -n "$(pkg_ver noctalia-shell)" ]] && info "Hinweis: Noctalia v4 (noctalia-shell) ist noch installiert – stört nicht, startet aber nicht von selbst."
-  info "Optionale Abhängigkeiten zeigt pacman oben an (z.B. für einzelne Widgets)."
+  [[ -n "$(pkg_ver noctalia-shell)" ]] && info "Noctalia v4 (noctalia-shell) remains installed but will not start automatically."
+  info "pacman lists optional dependencies above (for example, dependencies for individual widgets)."
 }
 
 # -------------------------------------------------------------------- Apply --
 add_autostart() {
-  if [[ -f $AUTOSTART ]]; then info "Autostart existiert schon: $AUTOSTART"; return; fi
+  if [[ -f $AUTOSTART ]]; then info "Autostart already exists: $AUTOSTART"; return; fi
   mkdir -p "$(dirname "$AUTOSTART")"
   cat > "$AUTOSTART" <<'DESK'
 [Desktop Entry]
@@ -396,15 +396,15 @@ Comment=Noctalia Shell
 Exec=noctalia
 X-KDE-autostart-after=panel
 DESK
-  info "Autostart angelegt: $AUTOSTART"
+  info "Created autostart entry: $AUTOSTART"
 }
 
 kwin_notes() {
   cat <<'NOTE'
-    Hinweis zu KDE/KWin (laut Noctalia-Doku). Diese Teile deiner Config laufen unter KWin nicht oder nur eingeschränkt:
+    KDE/KWin limitations (per Noctalia documentation). These configuration features are unavailable or limited under KWin:
       - Bar-Widgets "clipboard", "screenshot", "keyboard_layout" (fehlende Wayland-Protokolle)
-      - Nachtlicht von Noctalia (nutze Plasmas "Night Color"), Screen Time, Blur
-      - Taskbar/Dock laufen über ein KWin-Skript und sind weniger stabil
+      - Noctalia night light (use Plasma Night Color), Screen Time, and blur
+      - Taskbar/Dock run through a KWin script and may be less stable
 NOTE
 }
 
@@ -421,21 +421,21 @@ disable_plasma_panels() {
   if command -v qdbus6 >/dev/null 2>&1; then
     if ! timeout 15 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
       'for (const panel of panels()) { panel.remove(); }' >/dev/null 2>&1; then
-      warn "Plasma-Panels konnten nicht entfernt werden (Plasma läuft vermutlich nicht)."
+      warn "Could not remove Plasma panels (Plasma may not be running)."
       return 0
     fi
   elif command -v qdbus >/dev/null 2>&1; then
     if ! timeout 15 qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
       'for (const panel of panels()) { panel.remove(); }' >/dev/null 2>&1; then
-      warn "Plasma-Panels konnten nicht entfernt werden (Plasma läuft vermutlich nicht)."
+      warn "Could not remove Plasma panels (Plasma may not be running)."
       return 0
     fi
   else
-    warn "qdbus fehlt; Plasma-Panels wurden nicht entfernt."
+    warn "qdbus is missing; Plasma panels were not removed."
     return 0
   fi
 
-  info "Plasma-Panels entfernt; plasmashell bleibt für KDE-Funktionen installiert"
+  info "Plasma panels removed; plasmashell remains installed for KDE functionality."
 }
 
 install_wallpaper() {
@@ -447,7 +447,7 @@ set -euo pipefail
 
 case "${1:-update}" in
   update) ;;
-  *) printf 'Verwendung: wallpaper update\n' >&2; exit 2 ;;
+  *) printf 'Usage: wallpaper update\n' >&2; exit 2 ;;
 esac
 
 master="$HOME/Wallpaper/wallpaper.jpg"
@@ -455,9 +455,9 @@ noctalia_state="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
 grub_theme="/usr/share/grub/themes/Sekiro"
 sddm_theme="/usr/share/sddm/themes/silent"
 
-die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
-[[ -f "$master" ]] || die "Master-Datei fehlt: $master"
+[[ -f "$master" ]] || die "Master image not found: $master"
 
 mkdir -p "$HOME/Wallpaper"
 
@@ -495,7 +495,7 @@ for line in config.read_text().splitlines():
 
 config.write_text("\n".join(output) + "\n")
 PY
-  echo "Aktualisiert: Noctalia"
+  echo "Updated Noctalia wallpaper."
 fi
 
 if [[ -d "$sddm_theme" ]]; then
@@ -510,7 +510,7 @@ if [[ -d "$sddm_theme" ]]; then
       -e 's/^use-background-color[[:space:]]*=.*/use-background-color = false/' \
       "$theme_conf"
   fi
-  echo "Aktualisiert: SilentSDDM"
+  echo "Updated SilentSDDM wallpaper."
 fi
 
 if [[ -d "$grub_theme" ]]; then
@@ -530,27 +530,27 @@ if [[ -d "$grub_theme" ]]; then
       sudo grub-mkconfig -o /boot/grub/grub.cfg
     fi
   else
-    die "GRUB konnte nicht neu erzeugt werden: grub-mkconfig/update-grub fehlt"
+    die "Could not regenerate GRUB configuration: grub-mkconfig/update-grub is missing."
   fi
-  echo "Aktualisiert: Sekiro GRUB"
+  echo "Updated Sekiro GRUB wallpaper."
 fi
 
-echo "Fertig: $master"
+echo "Wallpaper update complete: $master"
 WALLPAPERUPDATE
 
   sudo install -m 0755 "$tmp" /usr/local/bin/wallpaper
   rm -f "$tmp"
-  info "Wallpaper-Befehl installiert: wallpaper update"
+  info "Installed command: wallpaper update"
 }
 
 install_visual_themes() {
-  [[ $FAMILY == arch ]] || die "Automatische SilentSDDM-/GRUB-Installation ist nur für Arch-basierte Systeme vorgesehen."
-  have git || die "git wird zum Herunterladen der Themes benötigt."
-  have kwriteconfig6 || die "kwriteconfig6 fehlt; SDDM-Konfiguration kann nicht sicher gesetzt werden."
-  [[ -f /etc/default/grub ]] || die "/etc/default/grub fehlt; GRUB-Theme wird nicht installiert."
-  have grub-mkconfig || die "grub-mkconfig fehlt; GRUB-Theme kann nicht aktiviert werden."
+  [[ $FAMILY == arch ]] || die "Automatic SilentSDDM/GRUB setup is supported only on Arch-based systems."
+  have git || die "git is required to download the themes."
+  have kwriteconfig6 || die "kwriteconfig6 is missing; cannot safely configure SDDM."
+  [[ -f /etc/default/grub ]] || die "/etc/default/grub is missing; cannot install the GRUB theme."
+  have grub-mkconfig || die "grub-mkconfig is missing; cannot activate the GRUB theme."
   [[ -f /boot/grub/grub.cfg ]] ||
-    die "Keine vorhandene GRUB-Konfiguration unter /boot/grub/grub.cfg. GRUB im CachyOS-Installer als Bootloader auswählen, dann erneut ausführen."
+    die "No existing GRUB configuration at /boot/grub/grub.cfg. Select GRUB as the bootloader in the CachyOS installer, then rerun setup."
 
   local tmp sddm_dir grub_dir sddm_conf
   tmp="$(mktemp -d)"
@@ -594,28 +594,28 @@ install_visual_themes() {
     sudo tee -a /etc/default/grub >/dev/null
 
   rm -rf "$tmp"
-  info "SilentSDDM (Catppuccin Mocha) und Sekiro-GRUB installiert"
+  info "Installed SilentSDDM (Catppuccin Mocha) and Sekiro GRUB."
 }
 
 do_apply() {
   detect_system; local ref="$CONF/state/settings.toml"
-  [[ -f $ref ]] || die "config/state/settings.toml fehlt im Repo."
+  [[ -f $ref ]] || die "config/state/settings.toml is missing from the repository."
   if pgrep -x noctalia >/dev/null 2>&1; then
-    warn "Noctalia läuft. Beim Beenden kann es die Einstellungen überschreiben."
-    yesno "Noctalia jetzt beenden?" j && { pkill -x noctalia || true; sleep 1; }
+    warn "Noctalia is running and may overwrite the settings when it exits."
+    yesno "Stop Noctalia now?" j && { pkill -x noctalia || true; sleep 1; }
   fi
 
   log "Wallpaper"
   fetch_wallpaper
   install_wallpaper
 
-  log "Mauscursor"
+  log "Cursor"
   apply_bibata_cursor
 
-  log "Greeter- und GRUB-Themes"
+  log "Login and GRUB themes"
   install_visual_themes
 
-  log "Aktiviere Config"
+  log "Applying configuration"
   install_path "$ref" "$STATE_DIR/settings.toml"
   local f
   for f in "$CONF"/user/*.toml; do
@@ -628,27 +628,27 @@ do_apply() {
   disable_plasma_panels
 
   if is_kde; then
-    yesno "Noctalia automatisch beim Plasma-Login starten?" j && add_autostart
+    yesno "Start Noctalia automatically at Plasma login?" j && add_autostart
     kwin_notes
   else
-    warn "Kein KDE erkannt – Autostart in deinem Compositor selbst eintragen (Befehl: noctalia)."
+    warn "KDE was not detected. Configure your compositor to start Noctalia (command: noctalia)."
   fi
-  log "Fertig. Zum Testen: Terminal öffnen und 'noctalia' starten (oder abmelden/anmelden)."
+  log "Setup complete. Start Noctalia with 'noctalia' or sign out and back in."
 }
 
 # --------------------------------------------------------------------- Main --
 menu() {
   do_status; echo
   cat <<MENU
-${C_B}Was möchtest du tun?${C_0}
-  1) Meine aktuelle Config auslesen & ins Repo übernehmen  (Hauptrechner)
-  2) Noctalia installieren & Config aktivieren              (neuer Rechner)
-  3) Nur Noctalia installieren
-  4) Nur Config aktivieren + Autostart
-  5) Vollständige Ersteinrichtung (System, Apps, Themes, Config)
-  q) Beenden
+${C_B}Choose an action:${C_0}
+  1) Export current configuration and package lists (existing system)
+  2) Install Noctalia and apply configuration
+  3) Install Noctalia only
+  4) Apply configuration and autostart
+  5) Full first-time setup (system, apps, themes, configuration)
+  q) Quit
 MENU
-  case "$(ask "Auswahl" 2)" in
+  case "$(ask "Selection" 5)" in
     1) do_export ;;
     2) do_install; do_apply ;;
     3) do_install ;;
@@ -664,7 +664,7 @@ case "${1:-menu}" in
   install) do_install ;;
   apply)   do_apply ;;
   fresh)   do_fresh_install ;;
-  portabilize) portabilize "${2:?Datei angeben}" ;;
+  portabilize) portabilize "${2:?Specify a file}" ;;
   menu|"") menu ;;
-  *) die "Unbekannter Befehl '$1' (status|export|install|apply|fresh)" ;;
+  *) die "Unknown command '$1' (status|export|install|apply|fresh)" ;;
 esac

@@ -1,63 +1,58 @@
 # CachyOS Noctalia Setup — `X7C4Q`
 
-Installiert [Noctalia v5](https://docs.noctalia.dev) und spielt meine Config ein.
-**GitHub-Suchcode:** `X7C4Q` (5 Zeichen: Buchstaben und Ziffern). Sobald das Repository öffentlich ist, in der GitHub-Suche nach `X7C4Q` suchen, um dieses Repository zu finden.
+One-shot setup for a CachyOS/Arch KDE Plasma system with Noctalia, SilentSDDM, Sekiro GRUB, Bibata cursor, and the `dark-waves` wallpaper.
 
-## Ein Befehl für alles
+## One-command installation
+
+After this repository is public, run this single command in a terminal as your regular user:
 
 ```bash
-git clone https://github.com/BlackoneBc/personal-nocta-conf ~/personal-nocta-conf && bash ~/personal-nocta-conf/setup.sh fresh
+curl -fsSL https://raw.githubusercontent.com/BlackoneBc/personal-nocta-conf/main/install.sh | bash
 ```
 
-`fresh` aktualisiert das System, installiert `paru`, `yay`, Flatpak/Flathub, Firefox, Steam und Discord, stellt exportierte Paketlisten wieder her und wendet Noctalia, SilentSDDM, Sekiro-GRUB sowie Dark-waves an. Das Skript muss als normaler Benutzer gestartet werden und fragt sudo bei Bedarf ab.
+The installer downloads this repository, updates the system, installs the requested applications and setup tools, applies the saved Noctalia configuration, and configures the login and boot themes. It asks for `sudo` authentication when required. Do not run it as root.
 
-Damit auch deine übrigen installierten Programme übernommen werden, auf dem bisherigen Rechner zuerst `bash setup.sh export` ausführen und die erzeugten `config/packages/`-Listen ins Repository pushen. Ohne diese Inventarliste installiert `fresh` die oben genannten Basisprogramme.
+**Search code:** `X7C4Q` — search GitHub for this five-character code to find the repository.
 
-Für anonyme Suche und Klonen muss die Repository-Sichtbarkeit auf GitHub auf „Public“ stehen. Das Setup lädt `dark-waves.jpg` bereits ohne Login.
+## What it installs
 
-Funktioniert auch aus **fish**, das Skript läuft selbst mit bash.
+- System updates, `paru`, `yay`, Flatpak/Flathub, Firefox, Steam, and Discord.
+- Noctalia and the configuration stored in this repository.
+- SilentSDDM with Catppuccin Mocha and the Sekiro GRUB theme.
+- Bibata Modern Classic cursor, size 24.
+- `dark-waves.jpg` as `~/Wallpaper/wallpaper.jpg`, used by Noctalia, SilentSDDM, and GRUB.
+- A `wallpaper update` command to sync a replacement image to those themes.
 
-| Befehl | Wirkung |
+The automatic package restore also installs packages listed in `config/packages/`, when those manifests have been exported from the existing system and committed here. No package inventory was available when this setup was prepared, so it cannot reproduce every program from the existing machine until those lists are added.
+
+## Manual commands
+
+Run these from the repository directory:
+
+| Command | Action |
 |---|---|
-| `bash setup.sh` | Menü |
-| `bash setup.sh status` | nur auslesen |
-| `bash setup.sh export` | aktuelle Config sowie native/AUR-/Flatpak-Paketlisten ins Repo übernehmen |
-| `bash setup.sh install` | Noctalia installieren (`pacman -S noctalia`) |
-| `bash setup.sh apply` | Dark-waves laden, SilentSDDM/Sekiro installieren, Config und Wallpaper anwenden |
-| `bash setup.sh fresh` | vollständige Ersteinrichtung ohne interaktives Menü |
-| `wallpaper update` | Master-Wallpaper auf Noctalia, SilentSDDM und Sekiro-GRUB übertragen |
+| `bash setup.sh fresh` | Full unattended first-time setup |
+| `bash setup.sh export` | Export Noctalia settings and native/AUR/Flatpak package lists |
+| `bash setup.sh status` | Show system and configuration status |
+| `wallpaper update` | Sync `~/Wallpaper/wallpaper.jpg` to Noctalia, SilentSDDM, and GRUB |
 
-## Mauscursor
+## Package manifests
 
-`bash setup.sh apply` installiert Bibata Cursor Theme, setzt den Cursor
-`Bibata-Modern-Classic` auf Größe 24 und aktiviert die schwarze Variante
-über die Plasma-Einstellungen.
+`setup.sh export` writes the current package inventory to:
 
-## Struktur
+- `config/packages/pacman-native.txt`
+- `config/packages/aur.txt`
+- `config/packages/flatpak.txt`
 
-```
-setup.sh
-~/Wallpaper/wallpaper.jpg   <- wird automatisch aus walls-catppuccin-mocha/dark-waves.jpg geladen
-config/packages/pacman-native.txt <- explizite Native-Pakete vom Export
-config/packages/aur.txt           <- explizite AUR-/Fremdpakete vom Export
-config/packages/flatpak.txt       <- installierte Flatpak-Apps vom Export
-config/state/settings.toml   -> ~/.local/state/noctalia/settings.toml  (persönliche GUI-Einstellungen)
-config/state/plugins/        -> ~/.local/state/noctalia/plugins/       (optional, vom Export)
-config/user/*.toml           -> ~/.config/noctalia/*.toml              (handgeschrieben, optional)
-config/reference/            Snapshot der persönlichen Original-Config (wird NICHT aktiviert)
-config/meta.env              erkanntes System
-```
+Review these files before committing them. They reveal the installed software inventory.
 
-## Wallpaper
+## Hardware-specific configuration
 
-`setup.sh apply` lädt `dark-waves.jpg` aus dem öffentlichen Repo [walls-catppuccin-mocha](https://github.com/BlackoneBc/walls-catppuccin-mocha) nach `~/Wallpaper/wallpaper.jpg` und synchronisiert Noctalia sowie installierte SilentSDDM-/Sekiro-GRUB-Themes. Ein vorheriges Wallpaper wird mit Zeitstempel gesichert. `wallpaper update` wiederholt die Synchronisierung nach einem späteren Bildwechsel.
+The Noctalia settings include display-related preferences from the original system. The installer updates wallpaper paths, but monitor-specific widget placement may need adjustment on different displays.
 
-## Persönliche Einstellungen
+## Requirements and limitations
 
-`config/state/settings.toml` entspricht deiner aktuellen Konfiguration und enthält deshalb Monitor-IDs, Lock-Screen-Positionen, angepinnte Apps sowie den lokalen Wallpaper-Pfad `/mnt/Adata240SSD/Dokumente/Wallpaper`. Auf anderen Geräten müssen diese geräteabhängigen Werte angepasst werden. `setup.sh export` übernimmt deine Einstellungen künftig unverändert; die optionale Funktion `bash setup.sh portabilize <datei>` entfernt weiterhin gezielt Monitor-/Gerätebindungen und App-Pins.
-
-## Wichtig zu wissen
-
-- **Plugins:** Die aktivierten Plugins stehen in `config/state/settings.toml`. Noctalia installiert sie nicht automatisch; fehlende Plugins müssen in den Noctalia-Einstellungen installiert werden.
-- **KWin-Einschränkungen** (laut Noctalia-Doku): Die Bar-Widgets clipboard, screenshot und keyboard_layout gehen nicht. Nachtlicht, Screen Time und Blur sind eingeschränkt, Taskbar/Dock laufen über ein KWin-Skript.
-- **Noctalia v4** (`noctalia-shell`, `noctalia-qs`) kann installiert bleiben, wird aber nicht gestartet. Der Autostart ruft `noctalia` (v5) auf.
+- CachyOS or another Arch-based KDE Plasma installation with GRUB already installed and configured.
+- Internet access and a working `sudo` account.
+- The one-line `curl` command works only after this repository is public; GitHub does not serve private repository files anonymously.
+- The installer cannot guarantee hardware-specific results without testing on the target machine. It changes system packages, SDDM, GRUB, cursor settings, and Plasma panels.

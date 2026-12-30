@@ -555,6 +555,27 @@ PY
         -e "s/^background[[:space:]]*=.*/background = wallpaper.$active_ext/" \
         -e 's/^use-background-color[[:space:]]*=.*/use-background-color = false/' \
         "$theme_conf"
+      sudo python3 - "$theme_conf" "wallpaper.$active_ext" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+background = sys.argv[2]
+section = ""
+output = []
+for line in path.read_text().splitlines():
+    stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        section = stripped
+    if section in ("[LockScreen]", "[LoginScreen]", "[General]") and stripped.startswith("background") and "=" in stripped:
+        indent = line[: len(line) - len(line.lstrip())]
+        line = f'{indent}background = "{background}"'
+    elif section in ("[LockScreen]", "[LoginScreen]") and stripped.startswith("use-background-color") and "=" in stripped:
+        indent = line[: len(line) - len(line.lstrip())]
+        line = f"{indent}use-background-color = false"
+    output.append(line)
+path.write_text("\n".join(output) + "\n")
+PY
     fi
     echo "Updated SilentSDDM wallpaper."
   fi
@@ -697,6 +718,17 @@ install_visual_themes() {
   sudo kwriteconfig6 --file "$sddm_conf" --group General --key GreeterEnvironment \
     "QML2_IMPORT_PATH=$sddm_dir/components/,QT_IM_MODULE=qtvirtualkeyboard"
   sudo kwriteconfig6 --file "$sddm_conf" --group Theme --key Current silent
+  sudo mkdir -p /etc/sddm.conf.d
+  cat <<'SDDM_CONF' | sudo tee /etc/sddm.conf.d/99-personal.conf >/dev/null
+[General]
+DisplayServer=x11
+
+[Theme]
+Current=silent
+
+[X11]
+DisplayCommand=/usr/local/bin/sddm-display-setup
+SDDM_CONF
   sudo install -m 0755 "$REPO_DIR/scripts/sddm-display-setup.py" /usr/local/bin/sddm-display-setup
   sudo kwriteconfig6 --file "$sddm_conf" --group X11 --key DisplayCommand /usr/local/bin/sddm-display-setup
   if [[ -L /etc/systemd/system/display-manager.service ]]; then

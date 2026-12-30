@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 import logging
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 
 logging.basicConfig(
@@ -73,20 +76,87 @@ def connected_outputs(output: str) -> list[tuple[str, str]]:
     return outputs
 
 
+def sysfs_outputs() -> list[tuple[str, str]]:
+    outputs: list[tuple[str, str]] = []
+    for status_path in Path("/sys/class/drm").glob("card*-*/status"):
+        try:
+            if status_path.read_text().strip() != "connected":
+                continue
+            connector = status_path.parent.name.split("-", 1)[1]
+            edid_path = status_path.parent / "edid"
+            edid_hex = edid_path.read_bytes().hex() if edid_path.exists() else ""
+            model = monitor_name(edid_hex)
+            outputs.append((connector, model))
+        except (OSError, ValueError):
+            continue
+    return outputs
+
+
+def apply_layout(lg_output: str, all_outputs: list[str]) -> int:
+    for name in all_outputs:
+        if name != lg_output:
+            subprocess.run(["xrandr", "--output", name, "--off"], check=True)
+
+    for args in (
+        ["--mode", "2560x1440", "--rate", "179.90"],
+        ["--mode", "2560x1440"],
+        ["--auto"],
+    ):
+        try:
+            subprocess.run(
+                ["xrandr", "--output", lg_output, "--primary", *args],
+                check=True,
+            )
+            break
+        except subprocess.CalledProcessError:
+            continue
+    else:
+        logging.error("Could not activate %s at any supported mode.", lg_output)
+        return 0
+
+    logging.info("Enabled %s as the only SDDM display.", lg_output)
+    return 0
+
+
 def main() -> int:
     try:
-        result = subprocess.run(
-            ["xrandr", "--query", "--props"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        handler = logging.FileHandler("/var/log/sddm-display-setup.log")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))
+        logging.getLogger().addHandler(handler)
+    except OSError:
+        pass
+
+    for _ in range(10):
+        sysfs = sysfs_outputs()
+        if sysfs:
+            break
+        time.sleep(0.25)
+    else:
+        logging.warning("No DRM monitor outputs appeared; leaving the display layout unchanged.")
+        return 0
+
+    lg_outputs = [name for name, model in sysfs if "LG" in model.upper()]
+    if len(lg_outputs) == 1:
+        logging.info("Identified LG monitor on %s.", lg_outputs[0])
+        return apply_layout(lg_outputs[0], [name for name, _ in sysfs])
+
+    try:
+        for _ in range(10):
+            result = subprocess.run(
+                ["xrandr", "--query", "--props"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            outputs = connected_outputs(result.stdout)
+            lg_outputs = [name for name, model in outputs if "LG" in model.upper()]
+            if len(lg_outputs) == 1:
+                break
+            time.sleep(0.25)
     except (OSError, subprocess.CalledProcessError) as error:
         logging.error("Could not inspect X11 monitor outputs: %s", error)
         return 0
 
-    outputs = connected_outputs(result.stdout)
-    lg_outputs = [name for name, model in outputs if "LG" in model.upper()]
     if len(lg_outputs) != 1:
         logging.warning(
             "Expected exactly one LG display from EDID, found %d; leaving outputs unchanged.",
@@ -94,16 +164,7 @@ def main() -> int:
         )
         return 0
 
-    lg_output = lg_outputs[0]
-    for name, _ in outputs:
-        if name != lg_output:
-            subprocess.run(["xrandr", "--output", name, "--off"], check=True)
-    subprocess.run(
-        ["xrandr", "--output", lg_output, "--auto", "--primary"],
-        check=True,
-    )
-    logging.info("Enabled %s as the only SDDM display.", lg_output)
-    return 0
+    return apply_layout(lg_outputs[0], [name for name, _ in outputs])
 
 
 if __name__ == "__main__":

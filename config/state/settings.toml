@@ -58,6 +58,24 @@ order = [ "default" ]
         "session"
     ]
 
+    [bar.default.monitor."DP-2"]
+    match = "DP-2"
+    start = [ "launcher", "cpu", "sysmon", "ram", "taskbar", "screenshot" ]
+    center = [ "audio_visualizer", "clock", "weather" ]
+    end = [
+        "tray",
+        "bar_2",
+        "notifications",
+        "bar",
+        "volume",
+        "keyboard_layout",
+        "bluetooth",
+        "brightness",
+        "battery",
+        "mx",
+        "session"
+    ]
+
 [brightness]
 minimum_brightness = 0.9999999776482582
 sync_all_monitors = true

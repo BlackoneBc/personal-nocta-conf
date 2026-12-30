@@ -488,7 +488,7 @@ wallpaper_dir="$HOME/Wallpaper"
 library="$wallpaper_dir/catppuccin-mocha"
 current_ext_file="$wallpaper_dir/.current-wallpaper"
 noctalia_state="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
-grub_theme="/usr/share/grub/themes/Sekiro"
+grub_theme="/boot/grub/themes/tela"
 sddm_theme="/usr/share/sddm/themes/silent"
 
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -560,13 +560,18 @@ PY
   fi
 
   if [[ -d "$grub_theme" ]]; then
-    for ext in jpg png; do
-      [[ $ext == "$active_ext" ]] || sudo rm -f "$grub_theme/wallpaper.$ext"
-    done
-    sudo install -m 0644 "$active_image" "$grub_theme/wallpaper.$active_ext"
-    if [[ -f "$grub_theme/theme.txt" ]]; then
-      sudo sed -i "s#^desktop-image:.*#desktop-image: \"wallpaper.$active_ext\"#" "$grub_theme/theme.txt"
+    local grub_wallpaper_tmp
+    grub_wallpaper_tmp="$(mktemp --suffix=.jpg)"
+    if command -v magick >/dev/null 2>&1; then
+      magick "$active_image" -auto-orient -resize '2560x1440^' -gravity center -extent 2560x1440 "$grub_wallpaper_tmp"
+    elif command -v convert >/dev/null 2>&1; then
+      convert "$active_image" -auto-orient -resize '2560x1440^' -gravity center -extent 2560x1440 "$grub_wallpaper_tmp"
+    else
+      rm -f "$grub_wallpaper_tmp"
+      die "ImageMagick is required to prepare the GRUB wallpaper."
     fi
+    sudo install -m 0644 "$grub_wallpaper_tmp" "$grub_theme/background.jpg"
+    rm -f "$grub_wallpaper_tmp"
 
     if command -v update-grub >/dev/null 2>&1; then
       sudo update-grub
@@ -576,7 +581,7 @@ PY
     else
       die "Could not regenerate GRUB configuration: grub-mkconfig/update-grub is missing."
     fi
-    echo "Updated Sekiro GRUB wallpaper."
+    echo "Updated GRUB theme wallpaper."
   fi
 
   echo "Wallpaper update complete: $active_image"
@@ -669,12 +674,12 @@ install_visual_themes() {
   local tmp sddm_dir grub_dir sddm_conf
   tmp="$(mktemp -d)"
   sddm_dir="/usr/share/sddm/themes/silent"
-  grub_dir="/usr/share/grub/themes/Sekiro"
+  grub_dir="/boot/grub/themes/tela"
   sddm_conf="/etc/sddm.conf"
 
-  sudo pacman -S --needed --noconfirm sddm qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg qt6-imageformats grub
+  sudo pacman -S --needed --noconfirm sddm qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg qt6-imageformats grub imagemagick
   git clone --depth 1 https://github.com/uiriansan/SilentSDDM.git "$tmp/SilentSDDM"
-  git clone --depth 1 https://github.com/BlackoneBc/sekiro_grub_theme.git "$tmp/sekiro_grub_theme"
+  git clone --depth 1 https://github.com/vinceliuice/grub2-themes.git "$tmp/grub2-themes"
 
   if [[ -d $sddm_dir ]]; then
     sudo cp -a "$sddm_dir" "$sddm_dir.bak-$TS"
@@ -692,6 +697,8 @@ install_visual_themes() {
   sudo kwriteconfig6 --file "$sddm_conf" --group General --key GreeterEnvironment \
     "QML2_IMPORT_PATH=$sddm_dir/components/,QT_IM_MODULE=qtvirtualkeyboard"
   sudo kwriteconfig6 --file "$sddm_conf" --group Theme --key Current silent
+  sudo install -m 0755 "$REPO_DIR/scripts/sddm-display-setup.py" /usr/local/bin/sddm-display-setup
+  sudo kwriteconfig6 --file "$sddm_conf" --group X11 --key DisplayCommand /usr/local/bin/sddm-display-setup
   if [[ -L /etc/systemd/system/display-manager.service ]]; then
     local current_dm
     current_dm="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)")"
@@ -702,21 +709,41 @@ install_visual_themes() {
   fi
   sudo systemctl enable sddm.service
 
-  if [[ -d $grub_dir ]]; then
-    sudo mv "$grub_dir" "$grub_dir.bak-$TS"
+  local theme_assets="$tmp/grub-theme"
+  local active_wallpaper="$WALL_FILE"
+  mkdir -p "$theme_assets"
+  if [[ -s "$WALL_DIR/.current-wallpaper" ]]; then
+    local active_ext
+    read -r active_ext < "$WALL_DIR/.current-wallpaper"
+    [[ $active_ext == jpg || $active_ext == png ]] || die "Invalid active wallpaper format: $active_ext"
+    active_wallpaper="$WALL_DIR/wallpaper.$active_ext"
+  fi
+  [[ -f $active_wallpaper ]] || die "Active wallpaper not found: $active_wallpaper"
+  cp -a "$tmp/grub2-themes/common/"*.pf2 "$theme_assets/"
+  cp "$tmp/grub2-themes/config/theme-2k.txt" "$theme_assets/theme.txt"
+  cp -a "$tmp/grub2-themes/assets/assets-color/icons-2k" "$theme_assets/icons"
+  cp -a "$tmp/grub2-themes/assets/assets-select/select-2k/"*.png "$theme_assets/"
+  cp "$tmp/grub2-themes/assets/info-2k.png" "$theme_assets/info.png"
+  if command -v magick >/dev/null 2>&1; then
+    magick "$active_wallpaper" -auto-orient -resize '2560x1440^' -gravity center -extent 2560x1440 "$theme_assets/background.jpg"
+  else
+    convert "$active_wallpaper" -auto-orient -resize '2560x1440^' -gravity center -extent 2560x1440 "$theme_assets/background.jpg"
   fi
   sudo install -d "$grub_dir"
-  sudo cp -a "$tmp/sekiro_grub_theme/Sekiro/." "$grub_dir/"
+  tar -C "$theme_assets" -cf - . | sudo tar -C "$grub_dir" --no-same-owner -xf -
   sudo cp -a /etc/default/grub "/etc/default/grub.bak-$TS"
   sudo sed -i \
     -e '/^GRUB_THEME=/d' \
+    -e '/^GRUB_BACKGROUND=/d' \
+    -e '/^GRUB_GFXMODE=/d' \
     -e '/^GRUB_TERMINAL_OUTPUT=/d' \
     /etc/default/grub
-  printf 'GRUB_THEME="%s/theme.txt"\nGRUB_TERMINAL_OUTPUT="gfxterm"\n' "$grub_dir" |
+  printf 'GRUB_THEME="%s/theme.txt"\nGRUB_GFXMODE="2560x1440,auto"\nGRUB_TERMINAL_OUTPUT="gfxterm"\n' "$grub_dir" |
     sudo tee -a /etc/default/grub >/dev/null
 
+  sudo grub-mkconfig -o /boot/grub/grub.cfg
   rm -rf "$tmp"
-  info "Installed SilentSDDM (Catppuccin Mocha) and Sekiro GRUB."
+  info "Installed SilentSDDM (Catppuccin Mocha) and grub2-themes (Tela, 2560x1440)."
 }
 
 do_apply() {

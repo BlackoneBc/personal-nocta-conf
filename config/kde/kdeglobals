@@ -1,0 +1,16 @@
+[General]
+ColorScheme=BreezeDark
+ColorSchemeHash=27363f5706202c1c8261fbda7381ddaab8ad48f3
+TerminalApplication=gnome-terminal
+TerminalService=org.gnome.Terminal.desktop
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+AnimationDurationFactor=0.25
+DefaultDarkLookAndFeel=com.github.rkstrdee.emerald
+DefaultLightLookAndFeel=org.kde.breezetwilight.desktop
+LookAndFeelPackage=org.kde.breezedark.desktop
+contrast=4
+frameContrast=0.2

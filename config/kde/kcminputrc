@@ -1,0 +1,13 @@
+[KDE]
+LookAndFeelPackage=
+
+[Libinput][1133][16537][Logitech G502 X PLUS]
+PointerAccelerationProfile=1
+ScrollFactor=1
+
+[Libinput][7805][15017][ROCCAT ROCCAT Vulcan II Mini Air Mouse]
+ScrollFactor=1
+
+[Mouse]
+cursorSize=24
+cursorTheme=Bibata-Modern-Classic

@@ -1,0 +1,37 @@
+[KDE Keyboard Layout Switcher]
+Switch to Last-Used Keyboard Layout=Meta+Alt+L,Meta+Alt+L,Auf zuletzt verwendete Tastaturbelegung umschalten
+Switch to Next Keyboard Layout=Meta+Alt+K,Meta+Alt+K,Auf nächste Tastaturbelegung umschalten
+
+[kwin]
+Cube=Meta+C,Meta+C,Würfel umschalten
+Edit Tiles=Meta+T,Meta+T,Tiling-Editor ein-/ausschalten
+Grid View=Meta+G,Meta+G,Übersicht umschalten
+MoveMouseToCenter=Meta+F6,Meta+F6,Mauszeiger im Bildschirm zentrieren
+MoveMouseToFocus=Meta+F5,Meta+F5,Mauszeiger im fokussierten Fenster zentrieren
+Overview=Meta+W,Meta+W,Übersicht umschalten
+Show Desktop=Meta+D,Meta+D,Blick auf die Arbeitsfläche
+Window Maximize=Meta+PgUp,Meta+PgUp,Fenster maximieren
+Window Minimize=Meta+PgDown,Meta+PgDown,Fenster minimieren
+Window Quick Tile Bottom=Meta+Down,Meta+Down,Fenster am unteren Bildschirmrand anordnen
+Window Quick Tile Left=Meta+Left,Meta+Left,Fenster am linken Bildschirmrand anordnen
+Window Quick Tile Right=Meta+Right,Meta+Right,Fenster am rechten Bildschirmrand anordnen
+Window Quick Tile Top=Meta+Up,Meta+Up,Fenster am oberen Bildschirmrand anordnen
+Window Restore=Meta+Backspace,Meta+Backspace,Fenster wiederherstellen
+Window to Next Screen=Meta+Shift+Right,Meta+Shift+Right,Fenster auf nächsten Bildschirm verschieben
+Window to Previous Screen=Meta+Shift+Left,Meta+Shift+Left,Fenster auf vorherigen Bildschirm verschieben
+
+[plasmashell]
+activate application launcher=Alt+F1,Meta\tAlt+F1,Anwendungsstarter aktivieren
+activate task manager entry 1=Meta+1,Meta+1,Fensterleisteneintrag 1 aktivieren
+activate task manager entry 2=Meta+2,Meta+2,Fensterleisteneintrag 2 aktivieren
+activate task manager entry 3=Meta+3,Meta+3,Fensterleisteneintrag 3 aktivieren
+activate task manager entry 4=Meta+4,Meta+4,Fensterleisteneintrag 4 aktivieren
+activate task manager entry 5=Meta+5,Meta+5,Fensterleisteneintrag 5 aktivieren
+activate task manager entry 6=Meta+6,Meta+6,Fensterleisteneintrag 6 aktivieren
+activate task manager entry 7=Meta+7,Meta+7,Fensterleisteneintrag 7 aktivieren
+activate task manager entry 8=Meta+8,Meta+8,Fensterleisteneintrag 8 aktivieren
+activate task manager entry 9=Meta+9,Meta+9,Fensterleisteneintrag 9 aktivieren
+manage activities=Meta+Q,Meta+Q,Aktivitätenwechsler anzeigen
+next activity=Meta+A,none,Zwischen Aktivitäten wechseln
+previous activity=Meta+Shift+A,none,Zwischen Aktivitäten wechseln (Gegenrichtung)
+show-on-mouse-pos=Meta+V,Meta+V,Elemente der Zwischenablage an Mausposition anzeigen

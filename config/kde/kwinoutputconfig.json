@@ -1,0 +1,197 @@
+[
+    {
+        "data": [
+            {
+                "brightness": 0.6,
+                "connectorName": "DP-1",
+                "edidHash": "8e5dc88194d504808cb2db3b9ea10973",
+                "edidIdentifier": "GSM 30737 673 4 2025 0",
+                "mode": {
+                    "cvt": {
+                        "clock": 719550,
+                        "flags": 9,
+                        "hdisplay": 2560,
+                        "hskew": 0,
+                        "hsyncEnd": 2640,
+                        "hsyncStart": 2608,
+                        "htotal": 2720,
+                        "vdisplay": 1440,
+                        "vscan": 0,
+                        "vsyncEnd": 1453,
+                        "vsyncStart": 1443,
+                        "vtotal": 1470
+                    },
+                    "flags": 1
+                },
+                "scale": 1,
+                "transform": "Normal",
+                "uuid": "cc3c42c0-5951-47ad-b05a-27a841ad2631"
+            },
+            {
+                "brightness": 0.8,
+                "connectorName": "HDMI-A-1",
+                "edidHash": "2954e25406f82194d2f78c667ac78033",
+                "edidIdentifier": "IVM 26174 1767 38 2019 0",
+                "mode": {
+                    "cvt": {
+                        "clock": 595500,
+                        "flags": 9,
+                        "hdisplay": 2560,
+                        "hskew": 0,
+                        "hsyncEnd": 2600,
+                        "hsyncStart": 2568,
+                        "htotal": 2680,
+                        "vdisplay": 1440,
+                        "vscan": 0,
+                        "vsyncEnd": 1473,
+                        "vsyncStart": 1465,
+                        "vtotal": 1543
+                    },
+                    "flags": 0
+                },
+                "scale": 1,
+                "transform": "Rotated90",
+                "uuid": "925af02a-232c-4ad1-b9a2-284f808a8212"
+            },
+            {
+                "brightness": 1,
+                "connectorName": "DP-2",
+                "edidHash": "45492770cebf5825d010067e03bac5f5",
+                "edidIdentifier": "AUS 10194 269703 21 2021 0",
+                "mode": {
+                    "cvt": {
+                        "clock": 170000,
+                        "flags": 9,
+                        "hdisplay": 1920,
+                        "hskew": 0,
+                        "hsyncEnd": 1960,
+                        "hsyncStart": 1928,
+                        "htotal": 2026,
+                        "vdisplay": 1080,
+                        "vscan": 0,
+                        "vsyncEnd": 1113,
+                        "vsyncStart": 1105,
+                        "vtotal": 1119
+                    },
+                    "flags": 0
+                },
+                "scale": 1,
+                "transform": "Rotated90",
+                "uuid": "3be8a586-7712-4ce3-a098-c45b0e1d0292"
+            }
+        ],
+        "name": "outputs"
+    },
+    {
+        "data": [
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 0,
+                        "position": {"x": 1440, "y": 560},
+                        "priority": 1,
+                        "replicationSource": ""
+                    },
+                    {
+                        "enabled": true,
+                        "outputIndex": 1,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 2,
+                        "replicationSource": ""
+                    }
+                ]
+            },
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 0,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 1,
+                        "replicationSource": ""
+                    }
+                ]
+            },
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 1,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 0,
+                        "replicationSource": ""
+                    }
+                ]
+            },
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 0,
+                        "position": {"x": 1440, "y": 527},
+                        "priority": 1,
+                        "replicationSource": ""
+                    },
+                    {
+                        "enabled": true,
+                        "outputIndex": 1,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 2,
+                        "replicationSource": ""
+                    },
+                    {
+                        "enabled": true,
+                        "outputIndex": 2,
+                        "position": {"x": 4000, "y": 335},
+                        "priority": 3,
+                        "replicationSource": ""
+                    }
+                ]
+            },
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 2,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 0,
+                        "replicationSource": ""
+                    },
+                    {
+                        "enabled": true,
+                        "outputIndex": 0,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 1,
+                        "replicationSource": ""
+                    }
+                ]
+            },
+            {
+                "lidClosed": false,
+                "outputs": [
+                    {
+                        "enabled": true,
+                        "outputIndex": 2,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 0,
+                        "replicationSource": ""
+                    },
+                    {
+                        "enabled": true,
+                        "outputIndex": 1,
+                        "position": {"x": 0, "y": 0},
+                        "priority": 0,
+                        "replicationSource": ""
+                    }
+                ]
+            }
+        ],
+        "name": "setups"
+    }
+]

@@ -20,6 +20,7 @@ The installer downloads this repository, updates the system, installs the reques
 - `pacman` installs official repository packages; `paru` and `yay` are installed for AUR packages.
 - Detects an existing `rustup` installation and avoids installing the conflicting `rust` package.
 - Noctalia and the configuration stored in this repository.
+- Includes the latest exported Noctalia desktop widgets and per-monitor bar settings for the three-display layout.
 - SilentSDDM with Catppuccin Mocha and Tela from [grub2-themes](https://github.com/vinceliuice/grub2-themes), using `dark-waves` as the GRUB background at 2560×1440.
 - Configures SDDM to identify the LG monitor by EDID, use its preferred native mode as the only active greeter display, and turn off the other outputs. This affects the login screen only, not the Plasma display layout. If exactly one LG display cannot be identified, it leaves the display layout unchanged.
 - If another display manager is enabled (such as CachyOS's Plasma Login), the installer disables it and enables SDDM; the change takes effect after reboot.
@@ -38,7 +39,7 @@ Run these from the repository directory:
 | Command | Action |
 |---|---|
 | `bash setup.sh fresh` | Full unattended first-time setup |
-| `bash setup.sh export` | Export Noctalia settings and native/AUR/Flatpak package lists |
+| `bash setup.sh export` | Export Noctalia and selected KDE settings, plus native/AUR/Flatpak package lists |
 | `bash setup.sh status` | Show system and configuration status |
 | `wallpaper list [search]` | List wallpapers in the cloned Catppuccin collection |
 | `wallpaper set <image-name>` | Set a collection image in Noctalia, SilentSDDM, and GRUB |
@@ -60,7 +61,34 @@ wallpaper set mountain
 - `config/packages/aur.txt`
 - `config/packages/flatpak.txt`
 
-Review these files before committing them. They reveal the installed software inventory.
+The export also saves selected KDE settings (including shortcuts, themes, cursor, keyboard layout, monitor profiles, and Plasma layout) under `config/kde/`. `bash setup.sh apply` restores those files and creates timestamped backups of any existing files.
+
+Review exported files before committing them. They reveal installed software, desktop layout, and personal file paths.
+
+## Create or refresh the recreation snapshot
+
+Run this once on the current machine while the KDE session is active:
+
+```bash
+git clone https://github.com/BlackoneBc/personal-nocta-conf.git /tmp/personal-nocta-conf && cd /tmp/personal-nocta-conf && bash setup.sh export && git add -A && git commit -m "Refresh system configuration" && git push
+```
+
+This exports:
+
+- native and AUR package manifests
+- the complete pacman package inventory
+- Flatpak application IDs
+- AppImage paths
+- selected KDE, KWin, KScreen, Konsole, Fish, autostart, and user-systemd settings
+- the active Noctalia GUI settings and custom Noctalia TOML files
+
+On a new CachyOS/KDE machine, run the original one-line installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BlackoneBc/personal-nocta-conf/main/install.sh | bash
+```
+
+The installer restores package lists, themes, KDE settings, monitor profiles, Noctalia settings, autostart entries, and user systemd units. It cannot automatically copy private application databases, browser profiles, wallet data, credentials, or proprietary AppImage binaries. Copy those separately and review exported files before pushing to a public repository.
 
 ## Hardware-specific configuration
 

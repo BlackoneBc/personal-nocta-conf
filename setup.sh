@@ -67,12 +67,55 @@ export_package_lists() {
   mkdir -p "$package_dir"
   pacman -Qqen | sort -u > "$package_dir/pacman-native.txt"
   pacman -Qqem | sort -u > "$package_dir/aur.txt"
+  pacman -Qqe | sort -u > "$package_dir/pacman-explicit.txt"
+  pacman -Qq > "$package_dir/pacman-all.txt"
   if have flatpak; then
     flatpak list --app --columns=application | sort -u > "$package_dir/flatpak.txt"
   else
     : > "$package_dir/flatpak.txt"
   fi
+  {
+    find "$HOME" -type f \( -iname '*.AppImage' -o -iname '*.appimage' \) -printf '%p\n' 2>/dev/null
+  } | sort -u > "$package_dir/appimage.txt"
   info "Package lists saved: $package_dir"
+}
+
+export_kde_config() {
+  local kde_dir="$CONF/kde"
+  mkdir -p "$kde_dir/config" "$kde_dir/local-share" "$kde_dir/autostart" "$kde_dir/user-config"
+
+  find "$XDG_CONFIG" -mindepth 1 -maxdepth 1 -type f -print0 2>/dev/null |
+    while IFS= read -r -d '' file; do
+      case "$(basename "$file")" in
+        kde*|KDE*|kwin*|KWin*|kglobal*|kxkb*|kcminput*|khotkey*|kaccess*|kactivity*|kded*|ksmserver*|ksplash*|kiorc|breezerc|dolphin*|konsole*|plasma*|Plasma*|kscreen*|systemsettings*|powermanagement*|touchpad*|baloorc|katerc|kate*|gtk*|user-dirs*)
+          cp -a "$file" "$kde_dir/config/"
+          ;;
+      esac
+    done
+
+  if [[ -d "$XDG_CONFIG/autostart" ]]; then
+    cp -a "$XDG_CONFIG/autostart/." "$kde_dir/autostart/"
+  fi
+
+  if [[ -d "$HOME/.local/share/kscreen" ]]; then
+    mkdir -p "$kde_dir/local-share/kscreen"
+    cp -a "$HOME/.local/share/kscreen/." "$kde_dir/local-share/kscreen/"
+  fi
+  if [[ -d "$HOME/.local/share/konsole" ]]; then
+    mkdir -p "$kde_dir/local-share/konsole"
+    cp -a "$HOME/.local/share/konsole/." "$kde_dir/local-share/konsole/"
+  fi
+
+  if [[ -d "$HOME/.config/fish" ]]; then
+    mkdir -p "$kde_dir/user-config/fish"
+    cp -a "$HOME/.config/fish/." "$kde_dir/user-config/fish/"
+  fi
+  if [[ -d "$HOME/.config/systemd/user" ]]; then
+    mkdir -p "$kde_dir/user-config/systemd"
+    cp -a "$HOME/.config/systemd/user/." "$kde_dir/user-config/systemd/"
+  fi
+
+  info "KDE, monitor, autostart, shell and user-service settings saved: $kde_dir"
 }
 
 restore_package_lists() {
@@ -103,6 +146,11 @@ restore_package_lists() {
   if [[ -s $package_dir/flatpak.txt ]]; then
     mapfile -t flatpaks < "$package_dir/flatpak.txt"
     ((${#flatpaks[@]} == 0)) || flatpak install --user --noninteractive flathub "${flatpaks[@]}"
+  fi
+
+  if [[ -s $package_dir/appimage.txt ]]; then
+    warn "AppImage paths were recorded, but binaries are not copied by the package export:"
+    sed 's/^/    /' "$package_dir/appimage.txt"
   fi
 }
 
@@ -362,6 +410,7 @@ do_status() {
 do_export() {
   detect_system
   export_package_lists
+  export_kde_config
   [[ -f $STATE_DIR/settings.toml ]] || die "No $STATE_DIR/settings.toml found. Change a Noctalia setting first to create it."
   log "Exporting Noctalia configuration"
   mkdir -p "$CONF/state" "$CONF/user"
@@ -567,7 +616,11 @@ for line in path.read_text().splitlines():
     stripped = line.strip()
     if stripped.startswith("[") and stripped.endswith("]"):
         section = stripped
-    if section in ("[LockScreen]", "[LoginScreen]", "[General]") and stripped.startswith("background") and "=" in stripped:
+    if (
+        section in ("[LockScreen]", "[LoginScreen]", "[General]")
+        and "=" in stripped
+        and stripped.split("=", 1)[0].strip() == "background"
+    ):
         indent = line[: len(line) - len(line.lstrip())]
         line = f'{indent}background = "{background}"'
     elif section in ("[LockScreen]", "[LoginScreen]") and stripped.startswith("use-background-color") and "=" in stripped:
@@ -799,6 +852,45 @@ do_apply() {
 
   log "Applying configuration"
   install_path "$ref" "$STATE_DIR/settings.toml"
+  if [[ -d "$CONF/kde" ]]; then
+    local kde_file
+    for kde_file in "$CONF"/kde/*; do
+      [[ -f $kde_file ]] || continue
+      install_path "$kde_file" "$XDG_CONFIG/$(basename "$kde_file")"
+    done
+    if [[ -d "$CONF/kde/config" ]]; then
+      for kde_file in "$CONF"/kde/config/*; do
+        [[ -f $kde_file ]] || continue
+        install_path "$kde_file" "$XDG_CONFIG/$(basename "$kde_file")"
+      done
+    fi
+    if [[ -d "$CONF/kde/autostart" ]]; then
+      mkdir -p "$XDG_CONFIG/autostart"
+      cp -a "$CONF/kde/autostart/." "$XDG_CONFIG/autostart/"
+      info "Applied autostart entries"
+    fi
+    if [[ -d "$CONF/kde/local-share/kscreen" ]]; then
+      mkdir -p "$HOME/.local/share/kscreen"
+      cp -a "$CONF/kde/local-share/kscreen/." "$HOME/.local/share/kscreen/"
+      info "Applied KScreen monitor profiles"
+    fi
+    if [[ -d "$CONF/kde/local-share/konsole" ]]; then
+      mkdir -p "$HOME/.local/share/konsole"
+      cp -a "$CONF/kde/local-share/konsole/." "$HOME/.local/share/konsole/"
+      info "Applied Konsole profiles"
+    fi
+    if [[ -d "$CONF/kde/user-config/fish" ]]; then
+      mkdir -p "$HOME/.config/fish"
+      cp -a "$CONF/kde/user-config/fish/." "$HOME/.config/fish/"
+      info "Applied Fish configuration"
+    fi
+    if [[ -d "$CONF/kde/user-config/systemd" ]]; then
+      mkdir -p "$HOME/.config/systemd/user"
+      cp -a "$CONF/kde/user-config/systemd/." "$HOME/.config/systemd/user/"
+      systemctl --user daemon-reload
+      info "Applied user systemd units"
+    fi
+  fi
   local f
   for f in "$CONF"/user/*.toml; do
     [[ -f $f ]] || continue
